@@ -720,7 +720,7 @@ $("#chatForm").addEventListener("submit", async e => {
   e.preventDefault();
   const text = $("#chatInput").value.trim(); if (!text && !chatImage) return;
   if (!me()) { showToast("Complete your profile first to join the chat"); return; }
-    if (mySupport.muted && !isAdmin) { showToast("You are muted by an admin. Use Contact admin if you think this is a mistake."); return; }
+    if (mySupport.mutedPosts && !isAdmin) { showToast("You are muted by an admin. Use Contact admin if you think this is a mistake."); return; }
   const reply = replyTarget;
   $("#chatInput").value = ""; toggleEmoji(false); setReply(null); stickChat = true;
   const queueIt = () => {                          // no connection: keep the message and send it when we are back online
@@ -755,6 +755,7 @@ function renderBoards() {
   const act = document.activeElement, actKey = act && list.contains(act) ? act.dataset.keep : null;
   const selS = actKey ? act.selectionStart : 0, selE = actKey ? act.selectionEnd : 0;
   const mineId = authUser ? authUser.uid : null;
+  const cmtMuted = !!mySupport.mutedComments && !isAdmin;
 
   const cmtHTML = (c, isReply) => {
     const own = c.uid === mineId, editing = editingCmt === c.id;
@@ -766,11 +767,11 @@ function renderBoards() {
           : `<p>${esc(c.text)}</p>`}
         ${openHist.has("c:" + c.id) ? histHTML(c.history, false) : ""}
         <div class="cmt-actions">
-          <button type="button" class="btn-link" data-reply-cmt="${c.id}">Reply</button>
-          ${own && !editing ? `<button type="button" class="btn-link" data-edit-cmt="${c.id}">Edit</button>` : ""}
+          ${cmtMuted ? "" : `<button type="button" class="btn-link" data-reply-cmt="${c.id}">Reply</button>`}
+          ${own && !editing && !cmtMuted ? `<button type="button" class="btn-link" data-edit-cmt="${c.id}">Edit</button>` : ""}
           ${own || isAdmin ? `<button type="button" class="btn-link" data-cdel="${c.id}">Delete</button>` : ""}
         </div>
-        ${replyingCmt === c.id ? `<div class="cmt-form"><input class="input" autocomplete="off" data-keep="r:${c.id}" maxlength="500" value="${isReply ? esc("@" + c.name + " ") : ""}" placeholder="Reply to ${esc(c.name)}…" /><button type="button" class="btn btn-primary" data-send-reply="${c.id}">Reply</button><button type="button" class="btn-link" data-cancel-reply="1">Cancel</button></div>` : ""}
+        ${replyingCmt === c.id && !cmtMuted ? `<div class="cmt-form"><input class="input" autocomplete="off" data-keep="r:${c.id}" maxlength="500" value="${isReply ? esc("@" + c.name + " ") : ""}" placeholder="Reply to ${esc(c.name)}…" /><button type="button" class="btn btn-primary" data-send-reply="${c.id}">Reply</button><button type="button" class="btn-link" data-cancel-reply="1">Cancel</button></div>` : ""}
       </div>`;
   };
 
@@ -787,7 +788,7 @@ function renderBoards() {
           : `<h4>${esc(b.title)}</h4><p>${esc(b.body)}</p>`}
         <div class="board-meta"><span>${esc(b.name)}</span><span>${fmtTime(b.ts)}</span>
           ${b.edited ? `<button type="button" class="edited-tag" data-hist="p:${b.id}">edited</button>` : ""}
-          ${own && !editing ? `<button type="button" class="btn-link" data-edit-post="${b.id}">Edit</button>` : ""}
+          ${own && !editing && !(mySupport.mutedPosts && !isAdmin) ? `<button type="button" class="btn-link" data-edit-post="${b.id}">Edit</button>` : ""}
           ${own || isAdmin ? `<button type="button" class="btn-link" data-bdel="${b.id}">Delete</button>` : ""}</div>
         ${openHist.has("p:" + b.id) ? histHTML(b.history, true) : ""}
         <div class="board-react">
@@ -796,7 +797,9 @@ function renderBoards() {
         </div>
         <div class="board-comments">
           ${b.comments.filter(c => !c.parent).map(c => `<div class="cmt-thread">${cmtHTML(c, false)}<div class="cmt-replies">${b.comments.filter(r => r.parent === c.id).map(r => cmtHTML(r, true)).join("")}</div></div>`).join("")}
-          <div class="cmt-form"><input class="input" data-keep="n:${b.id}" maxlength="500" placeholder="Write a comment…" autocomplete="off" /><button type="button" class="btn btn-primary" data-send-cmt="${b.id}">Send</button></div>
+          ${cmtMuted
+            ? `<div class="cmt-form is-muted"><p class="mute-note"><i data-lucide="volume-x"></i><span>You are muted from commenting by an admin. You can still post discussions.</span></p></div>`
+            : `<div class="cmt-form"><input class="input" data-keep="n:${b.id}" maxlength="500" placeholder="Write a comment…" autocomplete="off" /><button type="button" class="btn btn-primary" data-send-cmt="${b.id}">Send</button></div>`}
         </div>
       </article>`;
     }).join("")
@@ -810,6 +813,7 @@ function renderBoards() {
 async function sendComment(postId) {
   const inp = $(`#boardList [data-keep="n:${postId}"]`), text = inp ? inp.value.trim() : "";
   if (!text || !me()) return;
+  if (mySupport.mutedComments && !isAdmin) { showToast("You are muted from commenting by an admin. Use Contact admin if you think this is a mistake."); return; }
   inp.value = "";
   try { await fb.commentBoard(postId, text.slice(0, 500)); }
   catch (err) { console.error(err); inp.value = text; showToast("Could not post your comment"); }
@@ -818,12 +822,14 @@ async function sendReply(cmtId) {
   const inp = $(`#boardList [data-keep="r:${cmtId}"]`), text = inp ? inp.value.trim() : "";
   const post = boards.find(b => b.comments.some(c => c.id === cmtId));
   if (!text || !post || !me()) return;
+  if (mySupport.mutedComments && !isAdmin) { showToast("You are muted from commenting by an admin. Use Contact admin if you think this is a mistake."); return; }
   try { await fb.commentBoard(post.id, text.slice(0, 500), cmtId); replyingCmt = null; renderBoards(); }
   catch (err) { console.error(err); showToast("Could not post your reply"); }
 }
 async function saveComment(cmtId) {
   const inp = $(`#boardList [data-keep="ec:${cmtId}"]`), text = inp ? inp.value.trim() : "";
   if (!text) return showToast("A comment cannot be empty");
+  if (mySupport.mutedComments && !isAdmin) return showToast("You are muted from commenting by an admin. Use Contact admin if you think this is a mistake.");
   try {
     await fb.editComment(cmtId, text.slice(0, 500));
     boards.forEach(b => b.comments.forEach(c => {
@@ -884,6 +890,7 @@ $("#boardForm").addEventListener("submit", async e => {
   const title = $("#bTitle").value.trim(), body = $("#bBody").value.trim();
   if (!title || !body) return;
   if (!me()) { showToast("Complete your profile first to post"); return; }
+  if (mySupport.mutedPosts && !isAdmin) { showToast("You are muted from posting by an admin. Use Contact admin if you think this is a mistake."); return; }
   const form = e.target;
   try {
     await fb.postBoard({ uid: authUser.uid, name: me().name, topic: $("#bTopic").value, title: title.slice(0, 120), body: body.slice(0, 2000) });
@@ -1002,6 +1009,12 @@ const studyBadge = a => !a.recordStatus ? ""
   : a.recordStatus === "Graduated" ? '<span class="badge approved">Graduated</span>'
   : a.recordStatus === "Active" ? '<span class="badge pending">Still studying</span>'
   : `<span class="badge declined">${esc(a.recordStatus)}</span>`;
+const muteBadges = uid => {
+  const m = mutedMap.get(uid); if (!m) return "";
+  const b = t => `<span class="mute-tag">${t}</span>`;
+  return m.posts && m.comments ? b("Muted") : m.posts ? b("No posting") : b("No commenting");
+};
+const muteBtnText = (uid, idle) => mutedMap.has(uid) ? "Edit mute" : idle;
 function admRow(a) {
   const s = apOf(a), id = `data-id="${a.id}"`;
   const actionsBase = s === "pending"
@@ -1009,11 +1022,11 @@ function admRow(a) {
     : s === "approved"
       ? `<button class="btn btn-outline" data-adm="reject" ${id}>Revoke</button><button class="btn-link" data-adm="remove" ${id}>Remove</button>`
       : `<button class="btn btn-primary" data-adm="approve" ${id}>Approve</button><button class="btn-link" data-adm="remove" ${id}>Remove</button>`;
-  const muteBtn = s === "approved" ? `<button class="btn btn-outline" data-mute="${esc(a.id)}">${mutedMap.has(a.id) ? "Unmute" : "Mute"}</button>` : "";
+  const muteBtn = s === "approved" ? `<button class="btn btn-outline" data-mute="${esc(a.id)}">${muteBtnText(a.id, "Mute")}</button>` : "";
   const actions = actionsBase + muteBtn;
   const avatar = typeof avatarHTML === "function" ? avatarHTML(a) : `<div class="avatar avatar-md">${esc(a.name.charAt(0).toUpperCase())}</div>`;
   return `<article class="adm-row">${avatar}
-    <div class="adm-info"><h3>${esc(a.name)}${mutedMap.has(a.id) ? '<span class="badge declined">Muted</span>' : ""}</h3><p>${esc(a.email)}</p>
+    <div class="adm-info"><h3>${esc(a.name)}${muteBadges(a.id)}</h3><p>${esc(a.email)}</p>
       <p>Class of ${a.year} · ${esc(a.program)}${a.createdAt ? " · joined " + fmtDate(a.createdAt) : ""}</p></div>
     ${studyBadge(a)}
     <span class="badge ${s === "approved" ? "approved" : s === "rejected" ? "declined" : "pending"}">${s === "approved" ? "Approved" : s === "rejected" ? "Declined" : "Pending"}</span>
@@ -1050,9 +1063,9 @@ function renderAdmin() {
       return `<div class="ac-row${mine ? " me" : ""}${m.unsent ? " is-unsent" : ""}">${bulkCb("chat", m.id)}
         <div class="ac-ava">${avatarHTML({ id: m.uid, name: m.name || "?", photo: ppl && ppl.photo }, "avatar-sm")}</div>
         <div class="ac-col">
-          <div class="ac-meta"><strong>${esc(m.name)}</strong>${muted ? '<span class="badge declined">Muted</span>' : ""}<span>${fmtTime(m.ts)}</span></div>
+          <div class="ac-meta"><strong>${esc(m.name)}</strong>${muteBadges(m.uid)}<span>${fmtTime(m.ts)}</span></div>
           <div class="ac-bubble">${body}</div>
-          <div class="ac-acts">${m.uid && !mine ? `<button type="button" data-mute="${esc(m.uid)}">${muted ? "Unmute" : "Mute user"}</button>` : ""}<button type="button" data-del-chat="${m.id}">Delete</button></div>
+          <div class="ac-acts">${m.uid && !mine ? `<button type="button" data-mute="${esc(m.uid)}">${muted ? "Edit mute" : "Mute user"}</button>` : ""}<button type="button" data-del-chat="${m.id}">Delete</button></div>
         </div></div>`;
     };
     box.innerHTML = `<div class="ac-panel">
@@ -1061,26 +1074,34 @@ function renderAdmin() {
     const th = box.querySelector(".ac-thread");
     th.scrollTop = wasBottom ? th.scrollHeight : oldTop;
   }
-  const admCmt = (c, isReply) => `<div class="adm-cmt${isReply ? " is-reply" : ""}">
-      <div class="adm-cmt-main"><strong>${esc(c.name)}</strong><span>${fmtTime(c.ts)}</span>${c.edited ? "<em>edited</em>" : ""}<p>${esc(c.text)}</p></div>
+  const admCmt = (c, isReply, postUid) => `<div class="adm-cmt${isReply ? " is-reply" : ""}">
+      <div class="adm-cmt-main"><strong>${esc(c.name)}</strong>${c.uid !== postUid ? muteBadges(c.uid) : ""}<span>${fmtTime(c.ts)}</span>${c.edited ? "<em>edited</em>" : ""}<p>${esc(c.text)}</p></div>
+      ${c.uid && c.uid !== authUser?.uid && c.uid !== postUid ? `<button type="button" class="btn-link" data-mute="${esc(c.uid)}">${muteBtnText(c.uid, "Mute user")}</button>` : ""}
       <button type="button" class="btn-link" data-adm-cdel="${c.id}">Delete</button></div>`;
-  $("#admPosts").innerHTML = boards.length
+  const postsHTML = boards.length
     ? boards.map(b => {
       const top = b.comments.filter(c => !c.parent), open = !admHidden.has(b.id), n = b.comments.length;
       return `<article class="adm-post">
         <div class="adm-post-head">${bulkCb("posts", b.id)}
-          <div class="adm-info"><h3>${esc(b.title)}<span class="badge further">${esc(b.topic)}</span></h3><p>${esc(b.name)} · ${fmtTime(b.ts)}${b.edited ? " · edited" : ""}</p></div>
-          <div class="adm-actions"><button class="btn btn-outline" data-del-board="${b.id}">Delete post</button></div>
+          <div class="adm-info"><h3>${esc(b.title)}<span class="badge further">${esc(b.topic)}</span></h3><p>${esc(b.name)} ${muteBadges(b.uid)} · ${fmtTime(b.ts)}${b.edited ? " · edited" : ""}</p></div>
+          <div class="adm-actions">${b.uid && b.uid !== authUser?.uid ? `<button class="btn btn-outline" data-mute="${esc(b.uid)}">${muteBtnText(b.uid, "Mute user")}</button>` : ""}<button class="btn btn-outline" data-del-board="${b.id}">Delete post</button></div>
         </div>
         <p class="adm-text">${esc(b.body)}</p>
         <div class="adm-post-stats">
           <span><i data-lucide="heart"></i>${b.likes} like${b.likes === 1 ? "" : "s"}</span>
           <button type="button" class="adm-toggle" data-adm-toggle="${b.id}"><i data-lucide="message-circle"></i>${n} comment${n === 1 ? "" : "s"}${n ? (open ? " · Hide" : " · Show") : ""}</button>
         </div>
-        ${open && n ? `<div class="adm-cmts">${top.map(c => admCmt(c, false) + b.comments.filter(r => r.parent === c.id).map(r => admCmt(r, true)).join("")).join("")}</div>` : ""}
+        ${open && n ? `<div class="adm-cmts">${top.map(c => admCmt(c, false, b.uid) + b.comments.filter(r => r.parent === c.id).map(r => admCmt(r, true, b.uid)).join("")).join("")}</div>` : ""}
       </article>`;
     }).join("")
     : `<p class="empty-state">No board posts yet.</p>`;
+  { // post moderation panel: same look as the chat moderation panel
+    const oldList = $("#admPosts .ac-list"), oldTop = oldList ? oldList.scrollTop : 0;
+    $("#admPosts").innerHTML = `<div class="ac-panel">
+      <div class="ac-head"><i data-lucide="shield-check"></i><h3>Post moderation</h3><span class="ac-live">Live</span><span class="ac-stats">${boards.length} post${boards.length === 1 ? "" : "s"} · ${mutedList.length} muted</span></div>
+      <div class="ac-list">${postsHTML}</div></div>`;
+    const newList = $("#admPosts .ac-list"); if (newList) newList.scrollTop = oldTop;
+  }
   const LOG = { add_program: "Added a program", remove_program: "Removed a program", approve: "Approved", reject: "Declined", revoke: "Revoked access", remove_user: "Removed member", delete_chat: "Deleted a chat message", delete_post: "Deleted a post", delete_comment: "Deleted a comment", view_record: "Opened a student record", mute: "Muted a member", unmute: "Unmuted a member", support_reply: "Replied to a support message", support_delete: "Deleted support messages", export_alumni: "Exported alumni to Excel", pin: "Pinned an announcement", unpin: "Unpinned an announcement", pin_approve: "Approved a member pin", pin_reject: "Declined a member pin", event_create: "Created an event", event_update: "Edited an event", event_cancel: "Cancelled an event", event_approve: "Approved a member event", event_reject: "Declined a member event", event_export: "Exported event attendees" };
   $("#admLog").innerHTML = adminLog.length
     ? adminLog.map(l => `<article class="adm-row">${bulkCb("log", l.id)}<div class="adm-info"><h3>${esc(LOG[l.action] || l.action)}</h3><p>${esc(l.note)}</p><p>by ${esc(l.admin)} · ${fmtTime(l.ts)}</p></div></article>`).join("")
@@ -1277,7 +1298,7 @@ function pinReqFillAudience() {
   ].join("");
 }
 function pinReqOpen(mode, text) {
-  if (mySupport.muted && !isAdmin) { showToast("You are muted by an admin, so you cannot pin right now."); return; }
+  if (mySupport.mutedPosts && !isAdmin) { showToast("You are muted by an admin, so you cannot pin right now."); return; }
   pinReqMode = mode;
   pinReqFillAudience();
   $("#pinReqTitleBox").hidden = mode === "message";
@@ -1401,7 +1422,7 @@ function eventReqFillAudience() {
   ].join("");
 }
 function eventReqOpen() {
-  if (mySupport.muted && !isAdmin) { showToast("You are muted by an admin, so you cannot propose an event right now."); return; }
+  if (mySupport.mutedPosts && !isAdmin) { showToast("You are muted by an admin, so you cannot propose an event right now."); return; }
   eventReqFillAudience();
   ["#evrTitle", "#evrWhen", "#evrCap", "#evrVenue", "#evrDesc"].forEach(s => { $(s).value = ""; });
   renderMyEvents(); eventReqLock(); icons();
@@ -1627,7 +1648,7 @@ function setChatImage(dataUrl, name) {
   else { $("#imgPreviewThumb").removeAttribute("src"); $("#chatFile").value = ""; }
 }
 $("#chatAttach")?.addEventListener("click", () => {
-  if (mySupport.muted && !isAdmin) { showToast("You are muted by an admin. Use Contact admin if you think this is a mistake."); return; }
+  if (mySupport.mutedPosts && !isAdmin) { showToast("You are muted by an admin. Use Contact admin if you think this is a mistake."); return; }
   $("#chatFile").click();
 });
 $("#chatFile")?.addEventListener("change", async e => {
@@ -1700,7 +1721,7 @@ function supBodyHTML(text) {
 /* a muted member cannot type in the chat; they see why and can contact the admin */
 function applyMuteState() {
   const banner = $("#muteBanner"); if (!banner) return;
-  const muted = !!mySupport.muted && !isAdmin;
+  const muted = !!mySupport.mutedPosts && !isAdmin;
   banner.hidden = !muted;
   $("#muteReason").textContent = muted && mySupport.reason ? "Reason: " + mySupport.reason : "";
   $("#chatInput").disabled = muted;
@@ -1708,6 +1729,10 @@ function applyMuteState() {
   const send = $("#chatForm .btn-send"); if (send) send.disabled = muted;
   const emo = $("#emojiBtn"); if (emo) emo.disabled = muted;
     const att = $("#chatAttach"); if (att) att.disabled = muted;
+  const noPost = muted, noCmt = !!mySupport.mutedComments && !isAdmin;
+  const note = $("#boardMuteNote"); if (note) note.hidden = !noPost;
+  $$("#boardForm input, #boardForm select, #boardForm textarea, #boardSubmit").forEach(el => { el.disabled = noPost; });
+  if (applyMuteState.boards !== noCmt + "" + noPost) { applyMuteState.boards = noCmt + "" + noPost; if (typeof renderBoards === "function" && boards && boards.length) renderBoards(); }
 }
 
 /* the member's "Contact admin" window */
@@ -1784,7 +1809,7 @@ function renderAdminSupport(force) {
         <form class="sup-reply" data-adm-reply="${t.id}"><input class="input" type="text" maxlength="1000" placeholder="Write your answer..." required><button class="btn btn-primary" type="submit">Reply</button></form>
         <div class="sup-actions">
           <button type="button" class="btn-link" data-sup-status="${t.id}" data-to="${t.status === "closed" ? "open" : "closed"}">${t.status === "closed" ? "Reopen" : "Mark as closed"}</button>
-          ${t.uid ? `<button type="button" class="btn-link" data-mute="${esc(t.uid)}">${mutedMap.has(t.uid) ? "Unmute this member" : "Mute this member"}</button>` : ""}
+          ${t.uid ? `<button type="button" class="btn-link" data-mute="${esc(t.uid)}">${mutedMap.has(t.uid) ? "Edit this member's mute" : "Mute this member"}</button>` : ""}
         </div>
       </article>`).join("")
     : `<p class="empty-state">No support messages yet.</p>`;
@@ -1809,22 +1834,41 @@ $("#admSupport")?.addEventListener("click", async e => {
 function renderMutedList() {
   const box = $("#admMuted"), wrap = $("#admMutedBox"); if (!box || !wrap) return;
   wrap.hidden = !mutedList.length;
-  box.innerHTML = mutedList.map(m => `<div class="muted-row"><div><b>${esc(m.name)}</b>${m.reason ? `<span class="muted-why"> · ${esc(m.reason)}</span>` : ""}<span class="muted-why"> · ${fmtTime(m.ts)}</span></div><button class="btn btn-outline" data-mute="${esc(m.uid)}">Unmute</button></div>`).join("");
+  box.innerHTML = mutedList.map(m => `<div class="muted-row"><div><b>${esc(m.name)}</b><span class="muted-why"> · ${m.posts && m.comments ? "posting + commenting" : m.posts ? "posting only" : "commenting only"}</span>${m.reason ? `<span class="muted-why"> · ${esc(m.reason)}</span>` : ""}<span class="muted-why"> · ${fmtTime(m.ts)}</span></div><button class="btn btn-outline" data-mute="${esc(m.uid)}">Edit mute</button></div>`).join("");
 }
-/* admins: Mute / Unmute (members list, chat list and support list all use the same button) */
+/* admins: Mute / Edit mute. Posting and commenting are separate. Both off = unmuted. */
+function askMute(who, cur) {
+  return new Promise(resolve => {
+    const dlg = $("#muteDialog"); icons();
+    $("#muteDlgTitle").textContent = cur ? "Edit mute" : "Mute member";
+    $("#muteDlgText").textContent = `Choose what ${who} is muted from. Untick both to unmute them.`;
+    $("#mutePosts").checked = cur ? cur.posts : true;
+    $("#muteComments").checked = cur ? cur.comments : true;
+    $("#muteReasonInput").value = cur ? cur.reason || "" : "";
+    let result = null;
+    dlg.onclose = () => { if (dlg.open) return; dlg.onclose = null; resolve(result); };
+    const sync = () => { $("#muteDlgOk").textContent = !$("#mutePosts").checked && !$("#muteComments").checked ? "Unmute" : "Save"; };
+    $("#mutePosts").onchange = $("#muteComments").onchange = sync; sync();
+    $("#muteForm").onsubmit = e => { e.preventDefault(); result = { posts: $("#mutePosts").checked, comments: $("#muteComments").checked, reason: $("#muteReasonInput").value.trim() }; dlg.close(); };
+    $("#muteDlgCancel").onclick = () => dlg.close();
+    dlg.onclick = e => { if (e.target === dlg) dlg.close(); };
+    if (dlg.open) dlg.close();
+    dlg.showModal();
+  });
+}
 $("#view-admin").addEventListener("click", async e => {
   const b = e.target.closest("[data-mute]"); if (!b || !isAdmin) return;
-  const uid = b.dataset.mute, muted = mutedMap.has(uid);
+  const uid = b.dataset.mute, cur = mutedMap.get(uid) || null;
   const who = (allAlumni.find(a => a.id === uid) || chat.find(m => m.uid === uid) || adminSupport.find(t => t.uid === uid) || mutedList.find(m => m.uid === uid) || {}).name || "this member";
-  let reason = "";
-  if (!muted) {
-    reason = await uiPrompt(`${who} will not be able to chat or post until you unmute them.\n\nReason (optional, the member will see it):`, { title: "Mute member", ok: "Mute", icon: "volume-x", danger: true, placeholder: "e.g. foul language in the chat" });
-    if (reason === null) return;
-  } else if (!(await uiConfirm(`Unmute ${who}? They will be able to chat and post again.`, { title: "Unmute member", ok: "Unmute", danger: false }))) return;
+  const pick = await askMute(who, cur);
+  if (!pick) return;
+  if (cur && pick.posts === cur.posts && pick.comments === cur.comments && pick.reason === (cur.reason || "")) return;
   b.disabled = true;
   try {
-    const r = await fb.adminSetMute(uid, !muted, reason.trim());
-    showToast(r && r.chatBlocked === false ? "Saved, but publish the new Firebase rules so the live chat is blocked too." : (muted ? "Member unmuted" : "Member muted"));
+    await fb.adminSetMute(uid, pick, pick.reason);
+    showToast(!pick.posts && !pick.comments ? "Member unmuted"
+      : pick.posts && pick.comments ? "Member muted from posting and commenting"
+      : pick.posts ? "Member muted from posting (can still comment)" : "Member muted from commenting (can still post)");
   } catch (err) { console.error(err); b.disabled = false; alert("That did not work: " + (err.message || "Check your connection.")); }
 });
 
@@ -1983,7 +2027,7 @@ const isApproved = p => !!p && p.approval === "approved";
 const isReady = p => isApproved(p) && !p.consentRequired;      // approved AND has accepted the Data Privacy Notice (admins are never asked)
 const statusOf = p => (p && p.approval) || "pending";
 
-function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; dataMode = null; mySupport = { muted: false, reason: "", tickets: [] }; adminSupport = []; mutedMap = new Map(); mutedList = []; pins = []; adminPins = []; myPins = []; events = []; adminEvents = []; myEvents = []; chatLastRead = 0; chatReadLoaded = false; chatDividerAt = null; chatWasVisible = false; chatMore = false; }
+function stopData() { dataUnsubs.forEach(u => u()); dataUnsubs = []; dataMode = null; mySupport = { muted: false, mutedPosts: false, mutedComments: false, reason: "", tickets: [] }; adminSupport = []; mutedMap = new Map(); mutedList = []; pins = []; adminPins = []; myPins = []; events = []; adminEvents = []; myEvents = []; chatLastRead = 0; chatReadLoaded = false; chatDividerAt = null; chatWasVisible = false; chatMore = false; }
 function syncData() {                                // start / stop the shared lists depending on who I am
   const want = isAdmin ? "admin" : isReady(myProfile) ? "member" : null;
   if (want === dataMode) return;
@@ -2027,7 +2071,7 @@ function syncData() {                                // start / stop the shared 
     dataUnsubs.push(fb.watchAdminSupport(list => { adminSupport = list; renderAdminSupport(); }, console.error));
         dataUnsubs.push(fb.watchAdminPins(list => { adminPins = list; renderAdminPins(); }, console.error));
             dataUnsubs.push(fb.watchAdminEvents(list => { adminEvents = list; renderAdminEvents(); }, console.error));
-    dataUnsubs.push(fb.watchAdminMutes(list => { mutedList = list; mutedMap = new Map(list.map(m => [m.uid, m.reason])); renderMutedList(); if (shown("admin")) { renderAdmin(); renderAdminSupport(true); } }, console.error));
+    dataUnsubs.push(fb.watchAdminMutes(list => { mutedList = list; mutedMap = new Map(list.map(m => [m.uid, { posts: m.posts !== false, comments: m.comments !== false, reason: m.reason }])); renderMutedList(); if (shown("admin")) { renderAdmin(); renderAdminSupport(true); } }, console.error));
   }
 }
 function syncAdminTab() { $("#adminTab").hidden = !isAdmin; document.body.classList.toggle("is-admin", isAdmin); }

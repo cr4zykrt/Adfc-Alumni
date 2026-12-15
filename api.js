@@ -308,8 +308,8 @@ adminRecord: id => call("GET", "/admin/graduates/" + encodeURIComponent(id) + "/
   adminSupportStatus: async (id, status) => { await call("POST", "/admin/support/" + encodeURIComponent(id) + "/status", { status }); refreshAll(); },
     adminDeleteSupport: async ids => { await call("POST", "/admin/support/delete", { ids }); refreshAll(); },
   watchAdminMutes: (cb, err = noop) => poll(() => call("GET", "/admin/mutes"), cb, err, 20000, ["admin"]),
-  adminSetMute: async (uid, muted, reason) => {
-    await call("POST", "/admin/alumni/" + encodeURIComponent(uid) + "/mute", { muted, reason });
+  adminSetMute: async (uid, { posts, comments }, reason) => {
+    await call("POST", "/admin/alumni/" + encodeURIComponent(uid) + "/mute", { posts: !!posts, comments: !!comments, reason });
     refreshAll();
     return { ok: true };
   },

@@ -653,7 +653,7 @@
           <div class="chat-body" id="chatBody"></div>
                     <div class="mute-banner" id="muteBanner" hidden>
             <i data-lucide="volume-x"></i>
-            <div><strong>You are muted by an admin.</strong><span id="muteReason"></span><span>You cannot send messages or post until an admin unmutes you.</span></div>
+            <div><strong>You are muted from posting by an admin.</strong><span id="muteReason"></span><span>You cannot send messages, post, pin or propose events until an admin unmutes you.</span></div>
             <button type="button" class="btn btn-outline" id="muteHelpBtn">Contact admin</button>
           </div>
           <div class="reply-bar" id="replyBar" hidden>
@@ -683,13 +683,14 @@
         <div id="pane-boards" hidden>
           <form class="card" id="boardForm">
             <h3 class="card-title">Start a discussion</h3>
+            <p class="mute-note" id="boardMuteNote" hidden><i data-lucide="volume-x"></i><span>You are muted from posting by an admin. You can still comment on discussions.</span></p>
             <label class="label" for="bTopic">Topic</label>
             <select class="input" id="bTopic"></select>
             <label class="label" for="bTitle">Title</label>
             <input class="input" id="bTitle" type="text" required />
             <label class="label" for="bBody">Message</label>
             <textarea class="input" id="bBody" rows="3" required></textarea>
-            <button class="btn btn-primary btn-block" type="submit">Post discussion</button>
+            <button class="btn btn-primary btn-block" type="submit" id="boardSubmit">Post discussion</button>
           </form>
           <div id="boardList"></div>
         </div>
@@ -929,6 +930,20 @@
       <div class="ui-actions">
         <button type="button" class="btn btn-outline" id="uiCancel">Cancel</button>
         <button type="submit" class="btn btn-primary" id="uiOk">OK</button>
+      </div>
+    </form>
+  </dialog>
+    <dialog id="muteDialog" class="dialog ui-dialog">
+    <form id="muteForm" novalidate>
+      <div class="ui-icon danger"><i data-lucide="volume-x"></i></div>
+      <h2 id="muteDlgTitle">Mute member</h2>
+      <p class="ui-text" id="muteDlgText"></p>
+      <label class="mute-opt"><input type="checkbox" id="mutePosts"><span><b>Posting</b><small>New discussions, chat messages, pins and event proposals</small></span></label>
+      <label class="mute-opt"><input type="checkbox" id="muteComments"><span><b>Commenting</b><small>Comments and replies on discussions</small></span></label>
+      <input class="input" id="muteReasonInput" type="text" maxlength="255" autocomplete="off" placeholder="Reason (optional, the member will see it)">
+      <div class="ui-actions">
+        <button type="button" class="btn btn-outline" id="muteDlgCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="muteDlgOk">Save</button>
       </div>
     </form>
   </dialog>

@@ -1073,8 +1073,15 @@ body #navAuth .nav-account {
 #admPaneDashboard:not([hidden]) { display: flex; flex-direction: column; gap: 20px; }
 #admPaneDashboard > * { margin: 0 !important; }
 #admPaneDashboard .filters { grid-template-columns: 1fr; }
+/* 7 stat cards that always fill the row: phone 2 per row (last one full width), desktop 4 + 3 */
 #dashStats { grid-template-columns: repeat(2, 1fr); }
-@media (min-width: 720px) { #dashStats { grid-template-columns: repeat(3, 1fr); } }
+#dashStats > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+@media (min-width: 720px) {
+  #dashStats { grid-template-columns: repeat(12, 1fr); }
+  #dashStats > * { grid-column: span 3; }
+  #dashStats > :nth-child(n+5) { grid-column: span 4; }
+  #dashStats > :last-child:nth-child(odd) { grid-column: span 4; }
+}
 #admPaneDashboard .chart-grid { gap: 20px; }
 /* bulk delete bar + row tick boxes */
 .bulk-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; padding: 14px 20px; margin-bottom: 16px; border: 1px solid var(--line); border-radius: var(--radius); background: #fff; box-shadow: var(--shadow); }
@@ -2091,3 +2098,23 @@ html[data-theme="dark"] .fresh-banner { background: rgba(245, 158, 11, .14); col
 .ac-acts [data-del-chat] { border-color: rgba(192, 57, 43, .35); color: #c0392b; }
 .ac-acts [data-del-chat]:hover { background: #c0392b; color: #fff; }
 .ac-row .bulk-cb { align-self: center; }
+/* ===== separate mute: posting vs commenting ===== */
+.mute-opt { display: flex; align-items: flex-start; gap: 12px; margin: 0 0 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--field); text-align: left; cursor: pointer; }
+.mute-opt input { width: 18px; height: 18px; margin-top: 2px; flex: none; accent-color: #dc2626; }
+.mute-opt span { display: grid; gap: 2px; }
+.mute-opt small { color: var(--muted); font-size: .82rem; }
+#muteDialog .input { margin: 8px 0 18px; }
+.mute-note { display: flex; align-items: center; gap: 10px; margin: 0 0 14px; padding: 12px 14px; border: 1px solid #fca5a5; border-radius: 12px; background: #fee2e2; color: #991b1b; font-size: .9rem; }
+.mute-note i, .mute-note svg { width: 18px; height: 18px; flex: none; }
+html[data-theme="dark"] .mute-note { background: rgba(239, 68, 68, .16); border-color: rgba(239, 68, 68, .4); color: #fca5a5; }
+.cmt-form.is-muted { display: block; }
+.cmt-form.is-muted .mute-note { margin: 0; }
+/* small mute tag next to a name */
+.mute-tag { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 6px; background: #fee2e2; color: #b91c1c; font-size: .68rem; font-weight: 700; letter-spacing: .02em; line-height: 1.5; vertical-align: middle; }
+html[data-theme="dark"] .mute-tag { background: rgba(239, 68, 68, .18); color: #fca5a5; }
+/* admin post header: smaller topic pill */
+.adm-post-head .adm-info h3 .badge { margin-left: 8px; padding: 2px 10px; border-width: 1px; font-size: .72rem; font-weight: 600; line-height: 1.5; vertical-align: middle; }
+/* post moderation panel (same frame as the chat moderation panel) */
+.ac-list { display: flex; flex-direction: column; gap: 14px; max-height: 70vh; padding: 18px 20px; overflow-y: auto; background: var(--field); }
+.ac-list .adm-post { box-shadow: none; }
+.ac-list .empty-state { padding: 24px 0; }

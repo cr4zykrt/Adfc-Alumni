@@ -95,6 +95,7 @@ route('PATCH', '/boards/:id', function ($ctx) {
     $a = authenticate();
     need_member($a);
     need_profile($a);
+        need_not_muted($a);
     $p = q_one('SELECT id, user_id, title, body FROM alumni_board_posts WHERE id = ?', [num_id($ctx['params']['id'])]);
     if (!$p) { throw new HttpError(404, 'Post not found.'); }
     if ((int) $p['user_id'] !== (int) $a['row']['pk']) { throw new HttpError(403, 'You can only edit your own posts.'); }
@@ -159,7 +160,7 @@ route('POST', '/boards/:id/comments', function ($ctx) {
     $a = authenticate();
     need_member($a);
     need_profile($a);
-    need_not_muted($a);
+    need_not_muted($a, 'comment');
     $me = (int) $a['row']['pk'];
     $p = q_one('SELECT id, user_id FROM alumni_board_posts WHERE id = ?', [num_id($ctx['params']['id'])]);
     if (!$p) { throw new HttpError(404, 'Post not found.'); }
@@ -190,6 +191,7 @@ route('PATCH', '/boards/comments/:id', function ($ctx) {
     $a = authenticate();
     need_member($a);
     need_profile($a);
+        need_not_muted($a, 'comment');
     $c = q_one('SELECT id, user_id, body FROM alumni_board_comments WHERE id = ?', [num_id($ctx['params']['id'])]);
     if (!$c) { throw new HttpError(404, 'Comment not found.'); }
     if ((int) $c['user_id'] !== (int) $a['row']['pk']) { throw new HttpError(403, 'You can only edit your own comments.'); }

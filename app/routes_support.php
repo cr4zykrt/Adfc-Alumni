@@ -1,6 +1,7 @@
 <?php
 /* Three admin/helpdesk features:
-     1. MUTE      - an admin can mute a member (no chat, no new posts or comments) and unmute them again
+     1. MUTE      - an admin can mute a member from POSTING (new posts, chat, pins, event proposals) and/or from
+                    COMMENTING (comments and replies) - the two are separate - and unmute them again
      2. SUPPORT   - "Contact admin": members send a message, admins read it and answer from the Admin > Support tab
      3. EXPORT    - an admin downloads all approved alumni as an Excel file, one sheet per program
    The three small tables this needs are created automatically the first time they are used. */
@@ -12,10 +13,25 @@ function ensure_support_tables(): void
     q("CREATE TABLE IF NOT EXISTS alumni_mutes (
          user_id int(10) UNSIGNED NOT NULL,
          muted_by int(10) UNSIGNED DEFAULT NULL,
+         no_post tinyint(1) NOT NULL DEFAULT 1,
+         no_comment tinyint(1) NOT NULL DEFAULT 1,
+         no_post tinyint(1) NOT NULL DEFAULT 1,
+         no_comment tinyint(1) NOT NULL DEFAULT 1,
          reason varchar(255) NOT NULL DEFAULT '',
          created_at datetime NOT NULL,
          PRIMARY KEY (user_id)
        ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci");
+    foreach (['no_post', 'no_comment'] as $col) {
+        if (!q_val("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'alumni_mutes' AND COLUMN_NAME = ?", [$col])) {
+            q("ALTER TABLE alumni_mutes ADD COLUMN $col tinyint(1) NOT NULL DEFAULT 1");
+        }
+    }
+    // older installs: add the two switches. DEFAULT 1 keeps every existing mute a full mute.
+    foreach (['no_post', 'no_comment'] as $col) {
+        if (!q_val("SELECT 1 FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'alumni_mutes' AND COLUMN_NAME = ?", [$col])) {
+            q("ALTER TABLE alumni_mutes ADD COLUMN $col tinyint(1) NOT NULL DEFAULT 1");
+        }
+    }
     q("CREATE TABLE IF NOT EXISTS alumni_support_tickets (
          id int(10) UNSIGNED NOT NULL AUTO_INCREMENT,
          user_id int(10) UNSIGNED NOT NULL,
@@ -42,20 +58,32 @@ function ensure_support_tables(): void
     $done = true;
 }
 
-function is_muted(int $userId): bool
+function mute_state(int $userId): array
 {
     ensure_support_tables();
-    return (bool) q_val('SELECT 1 FROM alumni_mutes WHERE user_id = ?', [$userId]);
+    $r = q_one('SELECT no_post, no_comment, reason FROM alumni_mutes WHERE user_id = ?', [$userId]);
+    if (!$r) { return ['posts' => false, 'comments' => false, 'reason' => '']; }
+    return ['posts' => (bool) (int) $r['no_post'], 'comments' => (bool) (int) $r['no_comment'], 'reason' => (string) $r['reason']];
 }
 
-/* called by the routes that post to the discussion boards: a muted member gets a clear 403 */
-function need_not_muted(array $a): void
+/* $scope: 'post' (posts, chat, pins, events), 'comment' (comments, replies) or 'any' */
+function is_muted(int $userId, string $scope = 'post'): bool
+{
+    $m = mute_state($userId);
+    if ($scope === 'comment') { return $m['comments']; }
+    if ($scope === 'any')     { return $m['posts'] || $m['comments']; }
+    return $m['posts'];
+}
+
+function need_not_muted(array $a, string $scope = 'post'): void
 {
     if ($a['isAdmin'] || !$a['row']) { return; }
-    try { $muted = is_muted((int) $a['row']['pk']); }
+    try { $muted = is_muted((int) $a['row']['pk'], $scope); }
     catch (Throwable $e) { app_log('mute check: ' . $e->getMessage()); return; }   // a database problem must never block everybody
     if ($muted) {
-        throw new HttpError(403, 'You are muted by an admin, so you cannot post right now. Use "Contact admin" if you think this is a mistake.');
+        throw new HttpError(403, $scope === 'comment'
+            ? 'You are muted from commenting by an admin, so you cannot comment right now. Use "Contact admin" if you think this is a mistake.'
+            : 'You are muted from posting by an admin, so you cannot post right now. Use "Contact admin" if you think this is a mistake.');
     }
 }
 
@@ -65,11 +93,12 @@ route('GET', '/admin/mutes', function ($ctx) {
     $a = authenticate();
     need_admin($a);
     ensure_support_tables();
-    $rows = q_all('SELECT u.user_uid AS uid, u.full_name AS name, m.reason, m.created_at
+    $rows = q_all('SELECT u.user_uid AS uid, u.full_name AS name, m.no_post, m.no_comment, m.reason, m.created_at
                    FROM alumni_mutes m JOIN users u ON u.user_id = m.user_id
                    ORDER BY m.created_at DESC');
     return array_map(function ($r) {
-        return ['uid' => $r['uid'], 'name' => $r['name'], 'reason' => (string) $r['reason'], 'ts' => ms($r['created_at'])];
+        return ['uid' => $r['uid'], 'name' => $r['name'], 'posts' => (bool) (int) $r['no_post'], 'comments' => (bool) (int) $r['no_comment'],
+                'reason' => (string) $r['reason'], 'ts' => ms($r['created_at'])];
     }, $rows);
 });
 
@@ -78,7 +107,9 @@ route('POST', '/admin/alumni/:id/mute', function ($ctx) {
     need_admin($a);
     ensure_support_tables();
     $b = $ctx['body'];
-    $mute = !empty($b['muted']);
+    $noPost    = array_key_exists('posts', $b)    ? !empty($b['posts'])    : !empty($b['muted']);
+    $noComment = array_key_exists('comments', $b) ? !empty($b['comments']) : !empty($b['muted']);
+    $mute = $noPost || $noComment;
     $reason = ssub(clean_str(isset($b['reason']) ? $b['reason'] : ''), 255);
 
     $u = q_one('SELECT user_id, user_uid, full_name, email FROM users WHERE user_uid = ?', [$ctx['params']['id']]);
@@ -89,15 +120,16 @@ route('POST', '/admin/alumni/:id/mute', function ($ctx) {
     }
 
     if ($mute) {
-        q('INSERT INTO alumni_mutes (user_id, muted_by, reason, created_at) VALUES (?, ?, ?, ?)
-           ON DUPLICATE KEY UPDATE reason = VALUES(reason), muted_by = VALUES(muted_by)',
-          [(int) $u['user_id'], (int) $a['account']['id'], $reason, gmdate('Y-m-d H:i:s')]);
+        q('INSERT INTO alumni_mutes (user_id, muted_by, no_post, no_comment, reason, created_at) VALUES (?, ?, ?, ?, ?, ?)
+           ON DUPLICATE KEY UPDATE no_post = VALUES(no_post), no_comment = VALUES(no_comment), reason = VALUES(reason), muted_by = VALUES(muted_by)',
+          [(int) $u['user_id'], (int) $a['account']['id'], $noPost ? 1 : 0, $noComment ? 1 : 0, $reason, gmdate('Y-m-d H:i:s')]);
     } else {
         q('DELETE FROM alumni_mutes WHERE user_id = ?', [(int) $u['user_id']]);
     }
+    $what = $noPost && $noComment ? 'posting + commenting' : ($noPost ? 'posting' : 'commenting');
     log_admin($a, $mute ? 'mute' : 'unmute', (int) $u['user_id'],
-              $u['full_name'] . ' <' . $u['email'] . '>' . ($mute && $reason !== '' ? ' - ' . $reason : ''));
-    return ['ok' => true, 'muted' => $mute];
+              $u['full_name'] . ' <' . $u['email'] . '>' . ($mute ? ' [' . $what . ']' . ($reason !== '' ? ' - ' . $reason : '') : ''));
+    return ['ok' => true, 'muted' => $mute, 'posts' => $noPost, 'comments' => $noComment];
 });
 
 /* ====================== SUPPORT ("Contact admin") ====================== */
@@ -127,10 +159,11 @@ route('GET', '/support/me', function ($ctx) {
     $a = authenticate();
     ensure_support_tables();
     $uid = (int) $a['account']['id'];
-    $mute = q_one('SELECT reason FROM alumni_mutes WHERE user_id = ?', [$uid]);
+    $m = mute_state($uid);
     $tickets = q_all('SELECT id, topic, subject, status, created_at, updated_at FROM alumni_support_tickets
                       WHERE user_id = ? ORDER BY updated_at DESC, id DESC LIMIT 20', [$uid]);
-    return ['muted' => (bool) $mute, 'reason' => $mute ? (string) $mute['reason'] : '', 'tickets' => support_with_messages($tickets)];
+    return ['muted' => $m['posts'] || $m['comments'], 'mutedPosts' => $m['posts'], 'mutedComments' => $m['comments'],
+            'reason' => $m['reason'], 'tickets' => support_with_messages($tickets)];
 });
 /* has this chat message already been reported (by anyone)? The first line of a report is "[[chat:ID]]" */
 function chat_already_reported(string $msgId): bool
@@ -198,7 +231,7 @@ route('GET', '/admin/support', function ($ctx) {
                           u.user_id, u.user_uid AS uid, u.full_name AS name, u.email
                    FROM alumni_support_tickets t JOIN users u ON u.user_id = t.user_id
                    ORDER BY (t.status = 'closed'), t.updated_at DESC, t.id DESC LIMIT 100");
-    $muted = array_map('intval', array_column(q_all('SELECT user_id FROM alumni_mutes'), 'user_id'));
+    $muted = array_map('intval', array_column(q_all('SELECT user_id FROM alumni_mutes WHERE no_post = 1 OR no_comment = 1'), 'user_id'));
     $out = support_with_messages($rows);
     foreach ($out as $i => $t) {
         $out[$i]['uid'] = $rows[$i]['uid'];
