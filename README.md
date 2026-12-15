@@ -92,7 +92,7 @@ api.js                        API client and offline queue
 sw.js                         service worker
 style.css                     styles
 .htaccess                     Apache rules (protected folders, caching, security headers)
-adfc_onecampus_alumni.sql     alumni database tables
+adfc_onecampus_alumni.sql     alumni database tables (import into your own database) setup-connect.php             browser form that writes app/connect.php
 api/index.php                 API entry point (and /api/health)
 app/
   connect.php                 database credentials (not committed)
@@ -104,7 +104,7 @@ img/  vendor/                 images, fonts and libraries
 
 ## Database
 
-The portal uses the shared **adfc-onecampus** database and reads people, programs and enrollments from the existing OneCampus tables.
+The portal was built on top of the ADFC OneCampus campus database, so it **reads** people, programs and enrollments from existing campus tables and **adds its own** `alumni_*` tables next to them. In your own copy you can use any database name and either plug into your existing school database or create the base tables yourself (see [Installation](#installation)).
 
 | Data | Table |
 |---|---|
@@ -120,18 +120,49 @@ The portal uses the shared **adfc-onecampus** database and reads people, program
 
 ## Installation
 
-1. Copy the project folder into `C:\xampp\htdocs`.
-2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. In phpMyAdmin, select the **adfc-onecampus** database and import `adfc_onecampus_alumni.sql`.
-4. Edit `app/connect.php` and set `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASS`.
-5. Copy `app/config.sample.php` to `app/config.php` and set the secret key and admin emails.
-6. Open `http://localhost/b3-alumni-tracer/` and check `http://localhost/b3-alumni-tracer/api/health`.
+This project is meant to be used as a **base for your own alumni portal**. You run it on your own computer with your own database; nothing connects to the original ADFC data.
+
+### Requirements
+
+- Apache, PHP 7.4+ (with `pdo_mysql`) and MySQL / MariaDB. [XAMPP](https://www.apachefriends.org/) includes all three.
+- A database that has the base campus tables listed below.
+
+### Setup
+
+1. **Get the project.** Clone it or download the ZIP, then place the folder in your web root (for XAMPP, `C:\xampp\htdocs`). You can rename the folder; use that name in the URLs below.
+   ```
+   git clone https://github.com/cr4zykrt/Adfc-Alumni.git
+   ```
+2. **Start Apache and MySQL** in the XAMPP Control Panel.
+3. **Create your own database** in phpMyAdmin (for example `alumni_portal`, utf8mb4). Use any name you like.
+4. **Make sure the base campus tables exist** in that database (see the list below). If you already have a school or student system, import it here or point the portal at it. If you do not, create these tables yourself, or change the queries in `app/routes_accounts.php` to match your own tables.
+5. **Import the alumni tables.** Select your database in phpMyAdmin and import `adfc_onecampus_alumni.sql`. This creates the `alumni_*` tables. Extra tables (chat, mutes, support, events, pins) are created automatically the first time they are used.
+6. **Connect to your database.** Open `http://localhost/<your-folder>/setup-connect.php`, enter your host, database name, MySQL user and password, and save. The page tests the login first and then writes `app/connect.php`. It only works on the server PC. Delete `setup-connect.php` afterwards if you do not need it again.
+7. **Create your settings file.** Copy `app/config.sample.php` to `app/config.php`, then set:
+   - `secret`: a long random text (40+ characters)
+   - `admin_emails`: the emails that should become administrators
+   - `debug`: `true` while developing, `false` in production
+8. **Open the site:** `http://localhost/<your-folder>/` and check `http://localhost/<your-folder>/api/health`.
+
+### Base tables your database must provide
+
+The portal reads these tables (main columns shown). Column names must match, or adjust the queries.
+
+| Table | Columns the portal uses |
+|---|---|
+| `students` | `student_id`, `student_number`, `first_name`, `last_name`, `email`, `record_status` (`Graduated`) |
+| `users` | `user_id`, `user_uid`, `student_id`, `email`, `full_name`, `password_hash`, `session_version`, `status` (`Active`) |
+| `user_auth_credentials` | `user_id`, `credential_source` (`alumni`), `password_hash` |
+| `programs` | `program_id`, `program_name` |
+| `academic_periods` | `period_id`, `academic_year`, `semester` |
+| `enrollments` | `student_id`, `program_id`, `period_id`, `enrollment_status` (`Confirmed`) |
+| `activity_logs` | `log_id`, `module_code`, `admin_user_id`, `action`, `record_type`, `record_id`, `description`, `ip_address`, `created_at` |
 
 ### Signing in
 
-- **Graduates:** enter your student number. The student's record status must be `Graduated` to be approved automatically.
+- **Graduates:** enter your student number. A student whose `record_status` is `Graduated` is approved automatically and needs an active row in `users`.
 - **Other students:** they can sign in and wait for admin approval.
-- **Administrators:** enter your email and password.
+- **Administrators:** add your email to `admin_emails` in `app/config.php`, make sure that email exists in `users` with a password, then sign in with email and password.
 
 ## Security
 
