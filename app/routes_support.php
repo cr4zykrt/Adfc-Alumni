@@ -277,21 +277,27 @@ function xlsx_sheet_name(string $name, array &$used): string
     return $n;
 }
 
-/* one worksheet: the first row is the header (bold white on blue, frozen); whole numbers stay numbers */
-function xlsx_sheet_xml(array $rows, array $widths): string
+/* one worksheet: optional title lines on top (merged, big), a blank row, then the column header (bold white on blue, frozen) */
+function xlsx_sheet_xml(array $rows, array $widths, array $title = []): string
 {
+    $off = $title ? count($title) + 1 : 0;                       // title lines + one blank row
+    $hr = $off + 1;                                              // row number of the column header
+    $last = xlsx_col(max(1, count($widths)) - 1);
     $x = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>' . "\n"
        . '<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-       . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
+       . '<sheetViews><sheetView workbookViewId="0"><pane ySplit="' . $hr . '" topLeftCell="A' . ($hr + 1) . '" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews>'
        . '<sheetFormatPr defaultRowHeight="15"/><cols>';
     foreach ($widths as $i => $w) {
         $x .= '<col min="' . ($i + 1) . '" max="' . ($i + 1) . '" width="' . $w . '" customWidth="1"/>';
     }
     $x .= '</cols><sheetData>';
+    foreach ($title as $t => $line) {
+        $x .= '<row r="' . ($t + 1) . '"' . ($t === 0 ? ' ht="28" customHeight="1"' : '') . '><c r="A' . ($t + 1) . '" s="' . ($t === 0 ? 2 : 3) . '" t="inlineStr"><is><t xml:space="preserve">' . xlsx_esc((string) $line) . '</t></is></c></row>';
+    }
     foreach ($rows as $r => $cells) {
-        $x .= '<row r="' . ($r + 1) . '">';
+        $x .= '<row r="' . ($r + $off + 1) . '">';
         foreach ($cells as $c => $v) {
-            $ref = xlsx_col($c) . ($r + 1);
+            $ref = xlsx_col($c) . ($r + $off + 1);
             $style = $r === 0 ? ' s="1"' : '';
             if (is_int($v)) {
                 $x .= '<c r="' . $ref . '"' . $style . '><v>' . $v . '</v></c>';
@@ -301,8 +307,13 @@ function xlsx_sheet_xml(array $rows, array $widths): string
         }
         $x .= '</row>';
     }
-    $x .= '</sheetData><autoFilter ref="A1:' . xlsx_col(count($widths) - 1) . max(1, count($rows)) . '"/></worksheet>';
-    return $x;
+    $x .= '</sheetData><autoFilter ref="A' . $hr . ':' . $last . max($hr, count($rows) + $off) . '"/>';
+    if ($title) {
+        $x .= '<mergeCells count="' . count($title) . '">';
+        foreach ($title as $t => $line) { $x .= '<mergeCell ref="A' . ($t + 1) . ':' . $last . ($t + 1) . '"/>'; }
+        $x .= '</mergeCells>';
+    }
+    return $x . '</worksheet>';
 }
 
 /* builds the .xlsx (a zip of XML files) in a temporary file and returns its path */
@@ -329,13 +340,16 @@ function xlsx_build(array $sheets): string
     $root = $head . '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
           . '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>';
     $styles = $head . '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
-        . '<fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font></fonts>'
+        . '<fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font>'
+        . '<font><b/><sz val="16"/><color rgb="FF1E3A8A"/><name val="Calibri"/></font><font><sz val="11"/><color rgb="FF475569"/><name val="Calibri"/></font></fonts>'
         . '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill>'
         . '<fill><patternFill patternType="solid"><fgColor rgb="FF1E3A8A"/><bgColor indexed="64"/></patternFill></fill></fills>'
         . '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
         . '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-        . '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-        . '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'
+        . '<cellXfs count="4"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+        . '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+        . '<xf numFmtId="0" fontId="2" fillId="0" borderId="0" xfId="0" applyFont="1"/>'
+        . '<xf numFmtId="0" fontId="3" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
         . '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
 
     $tmp = tempnam(sys_get_temp_dir(), 'alx');
@@ -348,7 +362,7 @@ function xlsx_build(array $sheets): string
     $zip->addFromString('xl/workbook.xml', $wb);
     $zip->addFromString('xl/_rels/workbook.xml.rels', $rels);
     $zip->addFromString('xl/styles.xml', $styles);
-    foreach ($sheets as $i => $s) { $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', xlsx_sheet_xml($s['rows'], $s['widths'])); }
+    foreach ($sheets as $i => $s) { $zip->addFromString('xl/worksheets/sheet' . ($i + 1) . '.xml', xlsx_sheet_xml($s['rows'], $s['widths'], $s['title'] ?? [])); }
     $zip->close();
     return $tmp;
 }
@@ -363,7 +377,7 @@ route('POST', '/admin/export/alumni', function ($ctx) {
         $year = isset($ctx['body']['year']) ? (int) $ctx['body']['year'] : 0;     // the batch (graduation year) to export; 0 = every batch
     if ($year < 1990 || $year > 2100) { $year = 0; }
         $program = isset($ctx['body']['program']) && is_string($ctx['body']['program']) ? trim($ctx['body']['program']) : '';     // the program to export; '' = every program
-    $people = q_all("SELECT u.full_name AS name, pr.program_name AS program, p.grad_year, p.career_status, p.industry, p.company, p.job_title
+    $people = q_all("SELECT u.full_name AS name, pr.program_name AS program, pr.program_code AS code, p.grad_year, p.career_status, p.industry, p.company, p.job_title
                      FROM alumni_profiles p
                      JOIN users u ON u.user_id = p.user_id
                      JOIN programs pr ON pr.program_id = p.program_id
@@ -376,20 +390,31 @@ route('POST', '/admin/export/alumni', function ($ctx) {
         return [$no, (string) $p['name'], (string) $p['program'], (int) $p['grad_year'], (string) $p['career_status'],
                 (string) $p['industry'], (string) $p['company'], (string) $p['job_title']];
     };
+    $when = gmdate('F j, Y', time() + 8 * 3600);                 // Philippine date
 
     $used = [];
     $sheets = [];
     $all = [$header];
-    $byProgram = [];
+    $groups = [];                                                // "program|year" -> the people of that program and that batch only
     foreach ($people as $i => $p) {
         $all[] = $line($i + 1, $p);
-        $byProgram[(string) $p['program']][] = $p;
+        $groups[$p['program'] . '|' . $p['grad_year']][] = $p;
     }
-    $sheets[] = ['name' => xlsx_sheet_name('All Programs', $used), 'rows' => $all, 'widths' => $widths];
-    foreach ($byProgram as $program => $list) {
+    $sheets[] = ['name' => xlsx_sheet_name('All Programs', $used), 'rows' => $all, 'widths' => $widths, 'title' => [
+        'ADF College Alumni Tracer - Graduates List',
+        'All programs and all batches',
+        'Total alumni: ' . count($people) . '   |   Exported: ' . $when,
+    ]];
+    foreach ($groups as $list) {
+        $first = $list[0];
         $rows = [$header];
         foreach ($list as $i => $p) { $rows[] = $line($i + 1, $p); }
-        $sheets[] = ['name' => xlsx_sheet_name((string) $program, $used), 'rows' => $rows, 'widths' => $widths];
+        $label = ((string) $first['code'] !== '' ? (string) $first['code'] : (string) $first['program']) . ' ' . $first['grad_year'];   // e.g. "BSIT 2027"
+        $sheets[] = ['name' => xlsx_sheet_name($label, $used), 'rows' => $rows, 'widths' => $widths, 'title' => [
+            'ADF College Alumni Tracer - Graduates List',
+            'Program: ' . $first['program'] . '   |   Batch (Year Graduated): ' . $first['grad_year'],
+            'Total alumni: ' . count($list) . '   |   Exported: ' . $when,
+        ]];
     }
 
     $file = xlsx_build($sheets);

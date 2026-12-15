@@ -1040,10 +1040,27 @@ function renderAdmin() {
     .sort((a, b) => a.name.localeCompare(b.name));
   $("#admMembers").innerHTML = list.length ? list.map(admRow).join("") : `<p class="empty-state">No members match.</p>`;
   const snip = (t, n) => (t.length > n ? t.slice(0, n) + "…" : t);
-  $("#admChat").innerHTML = chat.length
-    ? [...chat].reverse().map(m => `<article class="adm-row">${bulkCb("chat", m.id)}<div class="adm-info"><h3>${esc(m.name)}</h3><p>${fmtTime(m.ts)}</p><p class="adm-text">${chatImgHTML(m, "adm-img")}${esc(m.text)}</p></div>
-        <div class="adm-actions">${m.uid && m.uid !== authUser?.uid ? `<button class="btn btn-outline" data-mute="${esc(m.uid)}">${mutedMap.has(m.uid) ? "Unmute" : "Mute user"}</button>` : ""}<button class="btn btn-outline" data-del-chat="${m.id}">Delete</button></div></article>`).join("")
-    : `<p class="empty-state">No chat messages yet.</p>`;
+  { // admin chat monitor: looks like the live chat, with a moderation twist
+    const box = $("#admChat"), old = box.querySelector(".ac-thread");
+    const wasBottom = !old || old.scrollHeight - old.scrollTop - old.clientHeight < 80, oldTop = old ? old.scrollTop : 0;
+    const acRow = m => {
+      const mine = m.uid === authUser?.uid, muted = m.uid && mutedMap.has(m.uid);
+      const ppl = allAlumni.find(a => a.id === m.uid) || alumni.find(a => a.id === m.uid);
+      const body = m.unsent ? "This message was unsent" : `${chatImgHTML(m, "adm-img")}${m.text ? esc(m.text) : ""}`;
+      return `<div class="ac-row${mine ? " me" : ""}${m.unsent ? " is-unsent" : ""}">${bulkCb("chat", m.id)}
+        <div class="ac-ava">${avatarHTML({ id: m.uid, name: m.name || "?", photo: ppl && ppl.photo }, "avatar-sm")}</div>
+        <div class="ac-col">
+          <div class="ac-meta"><strong>${esc(m.name)}</strong>${muted ? '<span class="badge declined">Muted</span>' : ""}<span>${fmtTime(m.ts)}</span></div>
+          <div class="ac-bubble">${body}</div>
+          <div class="ac-acts">${m.uid && !mine ? `<button type="button" data-mute="${esc(m.uid)}">${muted ? "Unmute" : "Mute user"}</button>` : ""}<button type="button" data-del-chat="${m.id}">Delete</button></div>
+        </div></div>`;
+    };
+    box.innerHTML = `<div class="ac-panel">
+      <div class="ac-head"><i data-lucide="shield-check"></i><h3>Chat moderation</h3><span class="ac-live">Live</span><span class="ac-stats">${chat.length} message${chat.length === 1 ? "" : "s"} · ${mutedList.length} muted</span></div>
+      <div class="ac-thread">${chat.length ? chat.map(acRow).join("") : '<p class="empty-state">No chat messages yet.</p>'}</div></div>`;
+    const th = box.querySelector(".ac-thread");
+    th.scrollTop = wasBottom ? th.scrollHeight : oldTop;
+  }
   const admCmt = (c, isReply) => `<div class="adm-cmt${isReply ? " is-reply" : ""}">
       <div class="adm-cmt-main"><strong>${esc(c.name)}</strong><span>${fmtTime(c.ts)}</span>${c.edited ? "<em>edited</em>" : ""}<p>${esc(c.text)}</p></div>
       <button type="button" class="btn-link" data-adm-cdel="${c.id}">Delete</button></div>`;
@@ -1554,7 +1571,7 @@ async function markChatRead() {
 }
 /* once a second: did the chat just open or close? keep "read" up to date and the badge right */
 setInterval(() => {
-  if (!authUser || !chatReadLoaded) return;
+  if (!authUser || !chatReadLoaded) { updateChatBadge(); return; }       // logged out: hide the number on Community
   const vis = chatVisible();
   if (vis && !chatWasVisible) {                                                 // chat just opened: remember where "new" starts
     chatDividerAt = chatLastRead; renderChat();

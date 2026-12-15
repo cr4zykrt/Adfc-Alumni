@@ -316,7 +316,7 @@ route('POST', '/admin/events/:id/attendees', function ($ctx) {
         throw new HttpError(500, 'Excel files need the PHP "zip" extension. In XAMPP open php.ini, remove the ";" before extension=zip and restart Apache.');
     }
     $id = num_id($ctx['params']['id']);
-    $e = q_one('SELECT id, title FROM alumni_events WHERE id = ?', [$id]);
+    $e = q_one('SELECT id, title, venue, starts_at FROM alumni_events WHERE id = ?', [$id]);
     if (!$e) { throw new HttpError(404, 'Event not found.'); }
     $rows = q_all("SELECT r.answer, r.updated_at, u.full_name AS name, u.email, u.contact_phone AS phone, pr.program_name AS program, p.grad_year
                    FROM alumni_event_rsvps r
@@ -336,9 +336,19 @@ route('POST', '/admin/events/:id/attendees', function ($ctx) {
         if ($r['answer'] === 'going') { $g++; $going[] = [$g, (string) $r['name'], (string) $r['program'], (int) $r['grad_year'], (string) $r['email'], (string) $r['phone']]; }
     }
     $used = [];
+    $evWhen = gmdate('F j, Y g:i A', strtotime($e['starts_at'] . ' UTC') + 8 * 3600);   // the event time is stored in UTC
+    $nGoing = count($going) - 1;
+    $mk = function (string $what) use ($e, $evWhen, $nGoing, $rows) {
+        return [
+            'ADF College Alumni Event - ' . $what,
+            'Event: ' . $e['title'],
+            'When: ' . $evWhen . '   |   Venue: ' . $e['venue'],
+            'Going: ' . $nGoing . '   |   Total responses: ' . count($rows) . '   |   Exported: ' . gmdate('F j, Y', time() + 8 * 3600),
+        ];
+    };
     $file = xlsx_build([
-        ['name' => xlsx_sheet_name('Going', $used), 'rows' => $going, 'widths' => [6, 32, 36, 10, 32, 18]],
-        ['name' => xlsx_sheet_name('All responses', $used), 'rows' => $all, 'widths' => [6, 32, 12, 36, 10, 32, 18, 22]],
+        ['name' => xlsx_sheet_name('Going', $used), 'rows' => $going, 'widths' => [6, 32, 36, 10, 32, 18], 'title' => $mk('Attendee List (Going)')],
+        ['name' => xlsx_sheet_name('All responses', $used), 'rows' => $all, 'widths' => [6, 32, 12, 36, 10, 32, 18, 22], 'title' => $mk('All Responses')],
     ]);
     log_admin($a, 'event_export', null, 'Exported attendees of: ' . ssub((string) $e['title'], 80));
     $slug = trim(preg_replace('/[^A-Za-z0-9]+/', '-', (string) $e['title']), '-');
