@@ -15,7 +15,8 @@ The portal is part of the ADFC OneCampus platform and runs entirely on a local s
 - **Live chat:** a group chat for approved members with replies, emoji, photos and unsend. Messages are stored in MySQL and refresh every 2 seconds.
 - **Discussion boards:** topic posts with likes, comments, replies, edit history and notifications.
 - **Announcements and events:** pinned announcements and events with RSVP.
-- **Admin dashboard:** approve, decline, remove or mute members, moderate chat and posts, answer support messages, and export the alumni list and event attendees to Excel.
+- **Admin dashboard:** approve, decline or remove members, answer support messages, and export the alumni list and event attendees to Excel.
+- **Moderation:** live chat and post moderation panels. Admins can mute a member from **posting** (new posts, chat, pins, event proposals) and **commenting** separately, or both, with an optional reason the member can see.
 - **Offline fallback:** the site opens from the browser cache, and changes made while the server is unreachable are sent once it is back.
 
 ## Screenshots
@@ -28,9 +29,6 @@ The portal is part of the ADFC OneCampus platform and runs entirely on a local s
 **My Profile**
 ![My Profile](docs/screenshots/03-my-profile.png)
 
-**Edit profile**
-![Edit profile](docs/screenshots/04-edit-profile.png)
-
 **Tracer Hub**
 ![Tracer Hub](docs/screenshots/05-tracer-hub.png)
 
@@ -40,40 +38,43 @@ The portal is part of the ADFC OneCampus platform and runs entirely on a local s
 **Community: discussion boards**
 ![Discussion boards](docs/screenshots/07-community-boards.png)
 
+**Community: events**
+![Events](docs/screenshots/08-community-events.png)
+
 **Directory**
-![Directory](docs/screenshots/08-directory.png)
+![Directory](docs/screenshots/09-directory.png)
 
 ### Admin pages
 
 **Dashboard**
-![Admin dashboard](docs/screenshots/09-admin-dashboard.png)
+![Admin dashboard](docs/screenshots/10-admin-dashboard.png)
 
 **Alumni Accounts** (approve or decline, with Graduated / Still studying badge)
-![Alumni Accounts](docs/screenshots/10-admin-alumni-accounts.png)
+![Alumni Accounts](docs/screenshots/11-admin-alumni-accounts.png)
 
 **Graduates**
-![Graduates](docs/screenshots/11-admin-graduates.png)
+![Graduates](docs/screenshots/12-admin-graduates.png)
 
 **Batches**
-![Batches](docs/screenshots/12-admin-batches.png)
+![Batches](docs/screenshots/13-admin-batches.png)
 
 **Chat moderation**
-![Chat moderation](docs/screenshots/13-admin-chat.png)
+![Chat moderation](docs/screenshots/14-admin-chat.png)
 
-**Posts moderation**
-![Posts moderation](docs/screenshots/14-admin-posts.png)
+**Post moderation** (mute posting and commenting separately)
+![Post moderation](docs/screenshots/15-admin-posts.png)
 
 **Pins**
-![Pins](docs/screenshots/15-admin-pins.png)
+![Pins](docs/screenshots/16-admin-pins.png)
 
 **Events**
-![Events](docs/screenshots/16-admin-events.png)
+![Events](docs/screenshots/17-admin-events.png)
 
 **Support**
-![Support](docs/screenshots/17-admin-support.png)
+![Support](docs/screenshots/18-admin-support.png)
 
 **Activity log**
-![Activity log](docs/screenshots/18-admin-activity.png)
+![Activity log](docs/screenshots/19-admin-activity.png)
 
 ## Tech stack
 
@@ -114,6 +115,8 @@ The portal uses the shared **adfc-onecampus** database and reads people, program
 | Graduation year, job, approval, role | `alumni_profiles` |
 | Work history, boards, notifications | `alumni_work_history`, `alumni_board_*`, `alumni_notifications` |
 | Chat, mutes, support | `alumni_chat_messages`, `alumni_mutes`, `alumni_support_*` (created automatically) |
+
+`alumni_mutes` has two switches per member, `no_post` and `no_comment`. If the table already exists from an older version, the two columns are added automatically the first time the portal runs. Existing mutes stay full mutes.
 
 ## Installation
 
