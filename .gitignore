@@ -1,0 +1,16 @@
+# secrets and local settings
+app/config.php
+app/config.local.php
+app/connect.php
+app/connect.php.bak
+.env
+
+# logs and cache (keep the folders, ignore what's inside)
+app/logs/*
+!app/logs/.gitkeep
+app/cache/*
+!app/cache/.gitkeep
+
+# full database dumps contain real names and password hashes
+adfc-onecampus*.sql
+*.zip

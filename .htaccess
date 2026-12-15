@@ -1,0 +1,65 @@
+# ADFC Alumni Portal - Apache rules (same file works on XAMPP and on InfinityFree)
+Options -Indexes
+DirectoryIndex index.html
+
+<IfModule mod_rewrite.c>
+  RewriteEngine On
+
+  # Real website only: visitors on http:// are sent to https://.
+  # InfinityFree's front servers say how the visitor arrived in the X-Forwarded-Proto header.
+  # On your own computer (localhost / 192.168.x.x) this rule never applies. Reading this header cannot cause a redirect loop.
+  RewriteCond %{HTTP:X-Forwarded-Proto} =http
+  RewriteCond %{HTTP_HOST} !^(localhost|127\.0\.0\.1|192\.168\.|10\.)
+  RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+
+  # Never serve private folders (secrets, SQL, logs, the old Node server with its .env)
+  RewriteRule ^(app|sql|server|node_modules)(/|$) - [F,L]
+
+  # Many shared hosts hide the Authorization header from PHP - pass it through
+  RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+
+  # Everything under /api/ is answered by api/index.php
+  RewriteCond %{REQUEST_FILENAME} !-f
+  RewriteRule ^api/(.*)$ api/index.php [L,QSA]
+</IfModule>
+
+# Files that must never be downloaded if they end up in the website folder by accident
+<FilesMatch "\.(sql|log|bak|zip|ini|md|sh|env)$">
+  <IfModule mod_authz_core.c>
+    Require all denied
+  </IfModule>
+  <IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+  </IfModule>
+</FilesMatch>
+
+# Smaller downloads
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/plain text/xml text/javascript application/javascript application/json image/svg+xml
+</IfModule>
+
+# Browsers keep images and fonts for a long time and CSS/JS for an hour, so repeat visits cost the host far fewer requests
+AddType font/woff2 .woff2
+AddType font/woff .woff
+<IfModule mod_expires.c>
+  ExpiresActive On
+  ExpiresByType image/png "access plus 1 month"
+  ExpiresByType image/jpeg "access plus 1 month"
+  ExpiresByType image/webp "access plus 1 month"
+  ExpiresByType image/svg+xml "access plus 1 month"
+  ExpiresByType image/x-icon "access plus 1 month"
+  ExpiresByType font/woff2 "access plus 1 year"
+  ExpiresByType font/woff "access plus 1 year"
+  ExpiresByType text/css "access plus 1 hour"
+  ExpiresByType text/javascript "access plus 1 hour"
+  ExpiresByType application/javascript "access plus 1 hour"
+</IfModule>
+
+# Basic safety headers
+<IfModule mod_headers.c>
+  Header always set X-Content-Type-Options "nosniff"
+  Header always set X-Frame-Options "SAMEORIGIN"
+  Header always set Referrer-Policy "strict-origin-when-cross-origin"
+  Header always set Permissions-Policy "camera=(), microphone=(), geolocation=()"
+</IfModule>

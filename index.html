@@ -1,0 +1,1085 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <script>
+    /* real website: always use https:// (never on localhost or a home network address) */
+    if (location.protocol === "http:" && !/^(localhost|127\.|192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(location.hostname)) location.replace("https:" + location.href.substring(5));
+  </script>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>ADFC Alumni Portal</title>
+    <link rel="icon" type="image/png" href="img/logo.png" />
+  <link rel="stylesheet" href="vendor/fonts/400.css" />
+  <link rel="stylesheet" href="vendor/fonts/500.css" />
+  <link rel="stylesheet" href="vendor/fonts/600.css" />
+  <link rel="stylesheet" href="vendor/fonts/700.css" />
+  <link rel="stylesheet" href="vendor/fonts/800.css" />
+  <link rel="stylesheet" href="style.css" />
+<script>try { if (localStorage.getItem("adfc-theme") === "dark") document.documentElement.setAttribute("data-theme", "dark"); } catch (e) {}</script>
+</head>
+<body>
+
+  <!-- ===== shared SVG art (original): graduation cap + globe ===== -->
+  <svg class="svg-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="capTop" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a9c6ff"/></linearGradient>
+      <linearGradient id="capSide" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2f6bff"/><stop offset="1" stop-color="#0f3bbf"/></linearGradient>
+      <linearGradient id="capBase" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3f7dff"/><stop offset="1" stop-color="#0a2c8f"/></linearGradient>
+      <radialGradient id="gSea" cx=".35" cy=".3" r=".85"><stop offset="0" stop-color="#8fd8ff"/><stop offset=".5" stop-color="#2f7cf0"/><stop offset="1" stop-color="#0a3a9a"/></radialGradient>
+      <symbol id="capSym" viewBox="0 0 240 240">
+        <ellipse cx="120" cy="218" rx="76" ry="10" fill="rgba(14,42,73,.28)"/>
+        <path d="M60 116v40c0 20 27 34 60 34s60-14 60-34v-40l-60 22z" fill="url(#capBase)"/>
+        <path d="M120 36l112 48-112 48-112-48z" fill="url(#capTop)"/>
+        <path d="M8 84v12l112 48 112-48V84l-112 48z" fill="url(#capSide)"/>
+        <path d="M120 84l76 18v56" fill="none" stroke="#0e2a49" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>
+        <circle cx="196" cy="168" r="11" fill="#0e2a49"/>
+        <path d="M196 177v28" stroke="#0e2a49" stroke-width="6" stroke-linecap="round"/>
+      </symbol>
+      <symbol id="globe" viewBox="0 0 120 120">
+        <circle cx="60" cy="60" r="56" fill="url(#gSea)"/>
+        <path d="M30 38c8-8 20-8 26-2s2 14-6 16-10 10-6 16-8 8-14 0-8-22 0-30z" fill="#3fae78" opacity=".92"/>
+        <path d="M68 26c10-4 24 2 28 12s-6 12-10 18-14 6-18 0 0-26 0-30z" fill="#2f9a66" opacity=".9"/>
+        <path d="M70 70c8-2 18 4 18 12s-8 18-16 18-10-8-8-16 0-12 6-14z" fill="#3fae78" opacity=".9"/>
+        <ellipse cx="44" cy="30" rx="22" ry="8" fill="#fff" opacity=".35" transform="rotate(-24 44 30)"/>
+        <path d="M18 66c10 6 24 4 30 10M70 96c10-2 20-8 26-18" fill="none" stroke="#fff" stroke-width="3" opacity=".35" stroke-linecap="round"/>
+        <circle cx="60" cy="60" r="56" fill="none" stroke="rgba(255,255,255,.55)" stroke-width="1.5"/>
+      </symbol>
+    </defs>
+  </svg>
+  <div class="notif-panel" id="notifPanel" hidden></div>
+  <div class="frame">
+  <!-- ===== TOP BAR (header + tabs) ===== -->
+  <div class="top-bar">
+    <header class="site-header">
+      <a class="brand" href="#overview">
+        <img src="img/logo.png" alt="ADFC logo" class="logo-img" />
+        <span class="brand-name">ADFC</span>
+      </a>
+      <div class="nav-auth" id="navAuth"></div>
+            <button type="button" id="notifBtnM" class="icon-btn notif-btn notif-mobile" data-notif aria-label="Notifications" hidden>
+        <i data-lucide="bell"></i><span class="notif-badge" hidden></span>
+      </button>
+      <button id="menuBtn" class="icon-btn" aria-label="Open menu" aria-expanded="false">
+        <i data-lucide="menu"></i>
+      </button>
+    </header>
+
+    <nav class="tabs" id="tabs" aria-label="Alumni sections">
+      <button class="tab" data-view="overview"><i data-lucide="layout-grid"></i><span>Overview</span></button>
+      <button class="tab" data-view="profile"><i data-lucide="circle-user-round"></i><span>My Profile</span></button>
+      <button class="tab" data-view="tracer"><i data-lucide="chart-no-axes-column"></i><span>Tracer Hub</span></button>
+      <button class="tab" data-view="community"><i data-lucide="message-square"></i><span>Community</span><span class="tab-badge" id="chatBadge" hidden>0</span></button>
+      <button class="tab" data-view="directory"><i data-lucide="users"></i><span>Directory</span></button>
+            <button class="tab" data-view="admin" id="adminTab" hidden><i data-lucide="shield-check"></i><span>Admin</span></button>
+    </nav>
+  </div>
+
+  <!-- ===== SLIDE-DOWN MENU ===== -->
+  <div id="menuPanel" class="menu-panel" hidden>
+    <div id="menuLinks"></div>
+  </div>
+
+  <main id="app">
+        <div class="container fresh-wrap" id="freshBanner" hidden>
+      <div class="fresh-banner">
+        <i data-lucide="clock"></i>
+        <span><strong>Is your profile still up to date?</strong> It has not been updated in over a year. Please check your employment details.</span>
+        <div class="fresh-actions">
+          <a class="btn btn-primary" href="#tracer">Update my employment</a>
+          <button type="button" class="btn btn-outline" id="freshConfirm">It's still correct</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ===== OVERVIEW ===== -->
+    <section class="view" id="view-overview">
+      <h1 class="sr-only">Welcome to the ADF College Alumni Portal</h1>
+
+      <!-- hero -->
+      <div class="hero">
+        <div class="hero-stage">
+          <div class="ghost-title" aria-hidden="true">ALUMNI</div>
+
+          <div class="hero-copy">
+            <span class="eyebrow"><i data-lucide="graduation-cap"></i> Welcome to the ADF College Alumni Portal</span>
+            <h2 class="hero-title">Leading the Way in<br>Higher Education</h2>
+            <div class="hero-actions" id="heroActions"></div>
+            <div class="pill-stat">
+              <span class="avs" aria-hidden="true"><i>D</i><i>M</i><i>J</i></span>
+              <div>
+                <strong id="hcAlumni">0</strong>
+                <small><b id="hcEmployed">0</b> employed · <b id="hcStudies">0</b> studying</small>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div class="notch">
+          <div class="notch-grid">
+            <div class="n-left">
+              <p>The ADF College Alumni Portal empowers graduates to update their careers, find batchmates and stay connected with the school.</p>
+              <div class="n-icons" aria-hidden="true"><span><i data-lucide="users"></i></span><span><i data-lucide="chart-no-axes-column"></i></span></div>
+              <a class="u-link" href="#directory">OUR DIRECTORY</a>
+            </div>
+
+            <div class="n-center">
+              <h2>TRACK AND CONNECT,<br>GROW TOGETHER</h2>
+            </div>
+
+            <div class="n-right">
+              <span class="tag-pill">TOTAL ALUMNI</span>
+              <strong class="big-num"><span id="ovCount">0</span></strong>
+              <p>Graduates Tracked<br>In The ADFC Portal</p>
+              <a class="u-link" href="#tracer">VIEW STATS &rsaquo;</a>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- track your career -->
+      <section class="sec sec-track">
+        <div class="track-copy">
+          <h2>TRACK YOUR CAREER<br>WITH ADFC</h2>
+          <p><b>The Tracer Hub</b> helps you update your employment status in minutes, and shows the college where its graduates are headed &mdash; simply, securely and free of charge.</p>
+          <a class="u-link" href="#tracer">EXPLORE TRACER TOOLS &rsaquo;</a>
+        </div>
+        <div class="track-art" aria-hidden="true">
+          <div class="ta-panel">
+            <svg viewBox="0 0 300 200" preserveAspectRatio="xMidYMax meet">
+              <rect x="30" y="120" width="38" height="80" rx="10" fill="rgba(255,255,255,.55)"/>
+              <rect x="86" y="92" width="38" height="108" rx="10" fill="rgba(255,255,255,.7)"/>
+              <rect x="142" y="64" width="38" height="136" rx="10" fill="rgba(255,255,255,.85)"/>
+              <rect x="198" y="30" width="38" height="170" rx="10" fill="#fff"/>
+              <path d="M36 104l56-26 52-18 62-36" fill="none" stroke="#0e2a49" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+              <circle cx="206" cy="24" r="8" fill="#0e2a49"/>
+            </svg>
+          </div>
+          <div class="float f1"><img src="img/logo.png" alt="" class="logo-img" /><div><b>ADFC</b><small>Alumni Portal</small></div></div>
+          <div class="float f2"><small>Employment status</small><b>Employed</b><span class="ok">&#10003;</span></div>
+          <div class="float f3"><small>Tracer update</small><b>Submitted</b></div>
+        </div>
+      </section>
+
+      <!-- grow beyond -->
+      <section class="sec sec-grow">
+        <div class="grow-card">
+          <i data-lucide="graduation-cap" class="grow-cap" aria-hidden="true"></i>
+          <span class="grow-eyebrow">STAY CONNECTED &bull; GROW TOGETHER</span>
+          <h2>GROW BEYOND<br><span>THE CAMPUS</span></h2>
+          <p>Whether you are starting a career, switching fields or studying further, the ADFC alumni network keeps you connected with batchmates, advice and opportunities &mdash; wherever you are.</p>
+          <a class="btn btn-outline-light" href="#community">Join The Community &rarr;</a>
+        </div>
+      </section>
+
+      <!-- who is in the network -->
+      <section class="sec sec-who">
+        <h2 class="who-title">WHO&rsquo;S IN THE NETWORK</h2>
+        <p class="who-sub">ADFC alumni in numbers, and why your updates matter.</p>
+        <div class="stat-grid" id="overviewStats"></div>
+        <div class="tall-cards">
+          <article class="tall tall-orange">
+            <i data-lucide="graduation-cap"></i>
+            <h3>Shape the curriculum</h3>
+            <p>Your career updates help ADF College keep its programs relevant to the jobs graduates actually land.</p>
+            <a class="more" href="#tracer">Learn more</a>
+          </article>
+          <article class="tall">
+            <i data-lucide="chart-no-axes-column"></i>
+            <h3>Show our impact</h3>
+            <p>Employment trends across batches and industries show how ADFC graduates are doing after school.</p>
+            <a class="more" href="#tracer">Learn more</a>
+          </article>
+          <article class="tall">
+            <i data-lucide="users"></i>
+            <h3>Open doors for each other</h3>
+            <p>Find batchmates in the directory and share career advice in the community chat and boards.</p>
+            <a class="more" href="#directory">Learn more</a>
+          </article>
+        </div>
+      </section>
+
+      <!-- closing call to action -->
+      <section class="sec sec-cta">
+        <div class="cta-box">
+          <i data-lucide="users" class="cta-icon" aria-hidden="true"></i>
+          <div class="cta-text">
+            <h2>It&rsquo;s time to keep your story current.</h2>
+            <p>Update your profile, reconnect with batchmates, and be part of what&rsquo;s next.</p>
+          </div>
+          <a class="btn btn-primary" href="#tracer">Get Started &rarr;</a>
+        </div>
+      </section>
+    </section>
+
+    <!-- ===== LOGIN GATE (shown for protected views when logged out) ===== -->
+    <section class="view" id="view-gate" hidden>
+      <div class="container">
+        <div class="card gate">
+          <div class="feature-icon"><i data-lucide="lock"></i></div>
+          <h2 id="gateTitle">Please log in</h2>
+          <p id="gateText">This section is only for ADFC graduates. Log in with your enrollment account.</p>
+          <div class="gate-actions" id="gateActions">
+            <button class="btn btn-primary" data-open-auth="login">Log in</button>
+                        <button class="btn btn-outline" data-logout id="gateLogout" hidden>Log out</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== MY PROFILE ===== -->
+    <section class="view" id="view-profile" hidden>
+      <div class="container">
+        <div class="page-head">
+          <h1 class="page-title" id="profName"></h1>
+          <p class="page-sub" id="profSub"></p>
+        </div>
+        <button class="btn btn-primary btn-block" id="editProfileBtn">Edit profile</button>
+
+        <div class="card avatar-card">
+          <div class="avatar avatar-lg" id="profAvatar"></div>
+          <span class="badge" id="profBadge"></span>
+          <input type="file" id="photoInput" accept="image/*" hidden />
+          <div class="photo-actions">
+            <button type="button" class="btn btn-outline" id="photoBtn">Upload photo</button>
+            <button type="button" class="btn-link" id="photoRemove" hidden>Remove</button>
+          </div>
+          <p class="form-msg" id="photoMsg" role="status"></p>
+          <div class="complete" id="profComplete">
+            <div class="complete-top"><span>Profile completeness</span><strong id="profBarPct">0%</strong></div>
+            <div class="complete-bar"><span id="profBarFill"></span></div>
+            <p class="muted complete-hint" id="profBarHint"></p>
+            <p class="muted complete-hint" id="profFresh"></p>
+          </div>
+        </div>
+
+        <div class="card">
+          <h3 class="card-title">Tracer information</h3>
+          <ul class="info-list" id="profInfo"></ul>
+        </div>
+        
+        <div class="card" id="privacyCard">
+          <div class="priv-head">
+            <h3 class="card-title"><span class="priv-ico"><i data-lucide="shield-check"></i></span> Privacy</h3>
+            <label class="switch-row"><input type="checkbox" id="profShowDetails" /><span>Show my job details in the Alumni Directory</span></label>
+          </div>
+          <p class="priv-info"><i data-lucide="info"></i><span>When ticked, other alumni can see your employment status, job title, company and industry. When unticked, they only see your name, batch, program and photo. Your email and phone are never shown to other alumni. Admins can always see your full profile.</span></p>
+          <p class="form-msg" id="privacyMsg" role="status"></p>
+          <p class="muted priv-meta">You agreed to the Data Privacy Notice <span id="profConsentInfo"></span></p>
+          <div class="priv-actions">
+            <button type="button" class="btn btn-outline" data-open-privacy><i data-lucide="file-text"></i> Read the Privacy Notice</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== TRACER HUB ===== -->
+    <section class="view" id="view-tracer" hidden>
+      <div class="container">
+        <div class="page-head">
+          <h1 class="page-title">Graduate Tracer Hub</h1>
+          <p class="page-sub">Keep your professional progress current and explore employment trends across the alumni community.</p>
+        </div>
+
+        <div class="tracer-layout">
+<div class="work-col">
+  <!-- panel 1: set up / update work -->
+  <div class="card" id="workCard">
+    <h3 class="card-title"><i data-lucide="briefcase"></i> <span id="wFormTitle">Set up my work</span></h3>
+    <p class="muted" id="wHint">Choose your status and fill in the details. Your newest entry becomes your current status.</p>
+
+    <form id="workForm" novalidate>
+      <div class="form-grid">
+        <div class="field">
+          <label class="label" for="wStatus">Status</label>
+          <select class="input" id="wStatus">
+            <option>Employed</option><option>Unemployed</option><option>Further Studies</option>
+          </select>
+        </div>
+        <div id="wJobFields" class="fields-contents">
+          <div class="field">
+            <label class="label" for="wTitle" id="wTitleLbl">Position</label>
+            <input class="input" id="wTitle" maxlength="100" />
+          </div>
+          <div class="field">
+            <label class="label" for="wCompany" id="wCompanyLbl">Company</label>
+            <input class="input" id="wCompany" maxlength="100" />
+          </div>
+        </div>
+        <div id="wIndustryWrap" class="fields-contents">
+          <div class="field">
+            <label class="label" for="wIndustry">Industry sector</label>
+            <select class="input" id="wIndustry"></select>
+          </div>
+          <div class="field" id="wOtherWrap" hidden>
+            <label class="label" for="wOther">What industry is it? (optional)</label>
+            <input class="input" id="wOther" maxlength="60" placeholder="e.g. Agriculture" />
+          </div>
+        </div>
+        <div class="field">
+          <label class="label" for="wStart" id="wStartLbl">From (year)</label>
+          <input class="input" id="wStart" type="number" min="1950" max="2100" inputmode="numeric" placeholder="e.g. 2022" />
+        </div>
+        <div class="field">
+          <label class="label" for="wEnd" id="wEndLbl">Until (year)</label>
+          <input class="input" id="wEnd" type="number" min="1950" max="2100" inputmode="numeric" placeholder="e.g. 2025" />
+        </div>
+      </div>
+      <label class="check"><input type="checkbox" id="wPresent" /> <span id="wPresentLbl">I'm still here (Present)</span></label>
+
+      <div class="form-actions">
+        <button type="submit" class="btn btn-primary"><i data-lucide="save"></i> Save entry</button>
+        <button type="button" class="btn btn-outline" id="wCancel" hidden>Cancel edit</button>
+        <button type="button" class="btn btn-outline" id="wToggle" aria-expanded="false" aria-controls="workHistoryPanel">
+          <i data-lucide="history"></i> <span id="wToggleText">View work history</span>
+        </button>
+      </div>
+      <p class="form-msg" id="workMsg" role="status"></p>
+    </form>
+  </div>
+
+  <!-- panel 2: the work history, revealed by the button above -->
+  <div class="card" id="workHistoryPanel" hidden>
+    <h3 class="card-title"><i data-lucide="history"></i> My work history</h3>
+    <div id="workList"></div>
+  </div>
+</div>
+
+          <div class="tracer-side">
+            <div class="mini-stats">
+              <div class="card stat-mini"><strong id="tsTotal">0</strong><span>Total responses</span></div>
+              <div class="card stat-mini"><strong id="tsEmployed">0%</strong><span>Employed</span></div>
+              <div class="card stat-mini"><strong id="tsIndustries">0</strong><span>Industries represented</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="chart-grid">
+          <div class="card chart-card">
+            <h3 class="card-title"><i data-lucide="chart-no-axes-column"></i> Employment status distribution</h3>
+            <div class="chart-box"><canvas id="chartStatus"></canvas></div>
+          </div>
+          <div class="card chart-card">
+            <h3 class="card-title"><i data-lucide="trending-up"></i> Graduates by batch year</h3>
+            <div class="chart-box"><canvas id="chartBatch"></canvas></div>
+          </div>
+          <div class="card chart-card chart-wide">
+            <h3 class="card-title"><i data-lucide="briefcase"></i> Alumni by industry sector</h3>
+            <div class="chart-box"><canvas id="chartIndustry"></canvas></div>
+          </div>
+        </div>
+      </div>
+    </section>
+    <!-- ===== ADMIN ===== -->
+    <section class="view" id="view-admin" hidden>
+      <div class="container">
+        <div class="page-head">
+          <h1 class="page-title">Admin</h1>
+          <p class="page-sub">Approve new alumni, manage members and keep the community tidy.</p>
+        </div>
+
+        <div class="admin-stats" id="admStats"></div>
+
+        <aside class="adm-side">
+          <a class="adm-side-brand" href="#admin">
+            <img src="img/logo.png" alt="ADFC logo" class="logo-img" />
+            <span>ADFC<small>Admin</small></span>
+          </a>
+          <div class="segmented" id="admTabs">
+            <button class="seg active" data-pane="dashboard"><i data-lucide="layout-dashboard"></i> Dashboard</button>
+            <button class="seg" data-pane="members"><i data-lucide="users"></i> Alumni Accounts</button>
+            <button class="seg" data-pane="graduates"><i data-lucide="award"></i> Graduates</button>
+            <button class="seg" data-pane="batches"><i data-lucide="contact"></i> Batches</button>
+            <button class="seg" data-pane="chat"><i data-lucide="message-circle"></i> Chat</button>
+            <button class="seg" data-pane="posts"><i data-lucide="clipboard-list"></i> Posts</button>
+                        <button class="seg" data-pane="pins"><i data-lucide="pin"></i> Pins <span class="sup-count" id="admPinsCount" hidden>0</span></button>
+                                                <button class="seg" data-pane="events"><i data-lucide="calendar-days"></i> Events <span class="sup-count" id="admEventsCount" hidden>0</span></button>
+                        <button class="seg" data-pane="support"><i data-lucide="life-buoy"></i> Support <span class="sup-count" id="admSupportCount" hidden>0</span></button>
+            <button class="seg" data-pane="log"><i data-lucide="history"></i> Activity</button>
+          </div>
+          <div class="adm-side-theme">
+            <span class="theme-label"><i data-lucide="moon"></i> Dark mode</span>
+            <button type="button" class="theme-switch" role="switch" data-theme-toggle aria-label="Dark mode"><span></span></button>
+          </div>
+          <div class="adm-side-user" id="admSideUser"></div>
+        </aside>
+<div id="admPaneDashboard" data-adm-pane="dashboard">
+  <div class="card filters">
+    <div>
+      <label class="label" for="dashBatch">Batch (graduation year)</label>
+      <select class="input" id="dashBatch"></select>
+    </div>
+  </div>
+  <div class="admin-stats" id="dashStats"></div>
+  <div class="chart-grid">
+    <div class="card chart-card">
+      <h3 class="card-title">Status of the selected batch</h3>
+      <div class="chart-box"><canvas id="dashPie"></canvas></div>
+    </div>
+    <div class="card chart-card">
+      <h3 class="card-title">Status of every batch</h3>
+      <div class="chart-box"><canvas id="dashBatches"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<dialog id="whDialog" class="card">
+  <h3 class="card-title" id="whTitle">Work history</h3>
+  <div id="whBody"></div>
+  <form method="dialog"><button class="btn btn-outline">Close</button></form>
+</dialog>
+        <div id="admPanePending" data-adm-pane="pending" hidden><div class="adm-list" id="admPending"></div></div>
+
+        <div id="admPaneBatches" data-adm-pane="batches" hidden>
+          <div class="card bt-card">
+            <div class="bt-top">
+              <div class="bt-pick">
+                <label class="label" for="btBatch">Select Batch</label>
+                <select class="input" id="btBatch"></select>
+              </div>
+              <div class="bt-pick">
+                <label class="label" for="btProgram">Select Program</label>
+                <select class="input" id="btProgram"></select>
+              </div>
+              <div class="bt-search">
+                <i data-lucide="search"></i>
+                <input class="input" id="btSearch" type="search" placeholder="Search alumni..." />
+              </div>
+              <button type="button" class="btn btn-primary" id="admExport"><i data-lucide="file-spreadsheet"></i> Export to Excel</button>
+            </div>
+            <div class="bt-wrap">
+              <table class="bt-table">
+                <thead><tr><th>#</th><th>Name</th><th>Program</th><th>Graduation Year</th><th>Status</th><th>Actions</th></tr></thead>
+                <tbody id="btBody"></tbody>
+              </table>
+            </div>
+            <div class="bt-foot"><span id="btInfo"></span><div class="bt-pager" id="btPager"></div></div>
+          </div>
+        </div>
+                       <div id="admPaneChat" data-adm-pane="chat" hidden>
+                  <div class="card adm-muted" id="admMutedBox" hidden>
+            <strong>Muted members</strong>
+            <div id="admMuted"></div>
+          </div>
+          <div class="bulk-bar">
+            <label class="check"><input type="checkbox" data-bulk-all="chat" /> Select all</label>
+            <span class="bulk-count" data-bulk-count="chat">0 selected</span>
+            <button type="button" class="btn btn-outline" data-bulk-del="chat" disabled>Delete selected</button>
+          </div>
+          <div class="adm-list" id="admChat"></div>
+        </div>
+        <div id="admPanePosts" data-adm-pane="posts" hidden>
+          <div class="bulk-bar">
+            <label class="check"><input type="checkbox" data-bulk-all="posts" /> Select all</label>
+            <span class="bulk-count" data-bulk-count="posts">0 selected</span>
+            <button type="button" class="btn btn-outline" data-bulk-del="posts" disabled>Delete selected</button>
+          </div>
+          <div class="adm-list" id="admPosts"></div>
+        </div>
+                <div id="admPanePins" data-adm-pane="pins" hidden>
+          <div class="card pin-form">
+            <h3 class="card-title">New pinned announcement</h3>
+            <form id="pinForm" novalidate>
+              <label class="label" for="pinTitle">Title</label>
+              <input class="input" id="pinTitle" type="text" maxlength="120" placeholder="e.g. Alumni celebration inquiries">
+              <label class="label" for="pinBody">Message</label>
+              <textarea class="input" id="pinBody" rows="3" maxlength="600" placeholder="For more alumni celebration inquiries, message us on our Facebook page."></textarea>
+              <div class="pin-row">
+                <div>
+                  <label class="label" for="pinLink">Link (optional, must start with https://)</label>
+                  <input class="input" id="pinLink" type="url" placeholder="https://facebook.com/your-page">
+                </div>
+                <div>
+                  <label class="label" for="pinLinkLabel">Button text (optional)</label>
+                  <input class="input" id="pinLinkLabel" type="text" maxlength="40" placeholder="Message us on Facebook">
+                </div>
+              </div>
+              <div class="pin-row pin-row-3">
+                <div>
+                  <label class="label" for="pinProgram">Program</label>
+                  <select class="input" id="pinProgram"></select>
+                </div>
+                <div>
+                  <label class="label" for="pinYear">Batch</label>
+                  <select class="input" id="pinYear"></select>
+                </div>
+                <div>
+                  <label class="label" for="pinEnd">Auto-unpin on (optional)</label>
+                  <input class="input" id="pinEnd" type="date">
+                </div>
+              </div>
+              <button class="btn btn-primary" type="submit" id="pinSubmit"><i data-lucide="pin"></i> Pin announcement</button>
+            </form>
+          </div>
+          <div class="adm-list" id="admPins"></div>
+        </div>
+        <div id="admPaneEvents" data-adm-pane="events" hidden>
+          <div class="card pin-form">
+            <h3 class="card-title" id="evFormTitle">New event</h3>
+            <form id="evForm" novalidate>
+              <label class="label" for="evTitle">Title</label>
+              <input class="input" id="evTitle" type="text" maxlength="120" placeholder="e.g. Grand Alumni Homecoming">
+              <div class="pin-row">
+                <div>
+                  <label class="label" for="evWhen">Date and time</label>
+                  <input class="input" id="evWhen" type="datetime-local">
+                </div>
+                <div>
+                  <label class="label" for="evCap">Capacity (optional)</label>
+                  <input class="input" id="evCap" type="number" min="1" max="5000" placeholder="No limit">
+                </div>
+              </div>
+              <label class="label" for="evVenue">Venue</label>
+              <input class="input" id="evVenue" type="text" maxlength="200" placeholder="e.g. ADFC Gymnasium, Tacloban City">
+              <label class="label" for="evDesc">Description</label>
+              <textarea class="input" id="evDesc" rows="3" maxlength="800" placeholder="What is the event about?"></textarea>
+              <div class="pin-row">
+                <div>
+                  <label class="label" for="evProgram">Program</label>
+                  <select class="input" id="evProgram"></select>
+                </div>
+                <div>
+                  <label class="label" for="evYear">Batch</label>
+                  <select class="input" id="evYear"></select>
+                </div>
+              </div>
+              <div class="ev-form-actions">
+                <button class="btn btn-primary" type="submit" id="evSubmit"><i data-lucide="calendar-plus"></i> Create event</button>
+                <button class="btn btn-outline" type="button" id="evCancelEdit" hidden>Cancel editing</button>
+              </div>
+            </form>
+          </div>
+          <div class="adm-list" id="admEvents"></div>
+        </div>
+                <div id="admPaneSupport" data-adm-pane="support" hidden>
+                            <div class="bulk-bar">
+            <label class="check"><input type="checkbox" data-bulk-all="support" /> Select all</label>
+            <span class="bulk-count" data-bulk-count="support">0 selected</span>
+            <button type="button" class="btn btn-outline" data-bulk-del="support" disabled>Delete selected</button>
+          </div>
+          <div class="adm-list" id="admSupport"></div>
+        </div>
+        <div id="admPaneLog" data-adm-pane="log" hidden>
+          <div class="bulk-bar">
+            <label class="check"><input type="checkbox" data-bulk-all="log" /> Select all</label>
+            <span class="bulk-count" data-bulk-count="log">0 selected</span>
+            <button type="button" class="btn btn-outline" data-bulk-del="log" disabled>Delete selected</button>
+          </div>
+          <div class="adm-list" id="admLog"></div>
+        </div>
+<div id="admPaneGraduates" data-adm-pane="graduates" hidden>
+  <div class="card adm-notice" id="gradNotice">
+    <strong>Not connected to the enrollment system yet.</strong>
+    <p>This screen will list the enrolled students who graduated, with their alumni status. It fills in once the enrollment tables are connected.</p>
+  </div>
+  <div class="card filters adm-filters">
+    <div>
+      <label class="label" for="gradSearch">Search</label>
+      <input class="input" id="gradSearch" type="search" placeholder="Name, email, program..." />
+    </div>
+    <div>
+      <label class="label" for="gradProgram">Program</label>
+      <select class="input" id="gradProgram"><option value="">All</option></select>
+    </div>
+    <div>
+      <label class="label" for="gradStatus">Alumni status</label>
+      <select class="input" id="gradStatus">
+        <option value="">All</option>
+        <option value="pending">Pending</option>
+        <option value="approved">Approved</option>
+        <option value="rejected">Declined</option>
+        <option value="none">No account yet</option>
+      </select>
+    </div>
+  </div>
+  <div class="adm-list" id="admGraduates"></div>
+</div>
+
+<dialog id="recordDialog" class="dialog">
+  <div class="dialog-head">
+    <h2 id="recordTitle">Academic record</h2>
+    <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+  </div>
+  <p class="auth-text" id="recordMeta"></p>
+  <div id="recordBody"></div>
+</dialog>
+        <div id="admPaneMembers" data-adm-pane="members" hidden>
+          <div class="card filters adm-filters">
+            <div>
+              <label class="label" for="admSearch">Search</label>
+              <input class="input" id="admSearch" type="search" placeholder="Name, email, program..." />
+            </div>
+            <div>
+              <label class="label" for="admFilter">Status</label>
+              <select class="input" id="admFilter">
+                <option value="">All</option>
+                <option value="approved">Approved</option>
+                <option value="pending">Pending</option>
+                <option value="rejected">Declined</option>
+              </select>
+            </div>
+          </div>
+          <div class="adm-list" id="admMembers"></div>
+        </div>
+      </div>
+    </section>
+    <!-- ===== COMMUNITY ===== -->
+    <section class="view" id="view-community" hidden>
+      <div class="container">
+        <div class="page-head">
+          <h1 class="page-title">Community &amp; Networking</h1>
+          <p class="page-sub">Connect with fellow alumni in the live chat or join topic-based discussions.</p>
+        </div>
+
+        <div class="segmented" id="communityTabs">
+          <button class="seg active" data-pane="chat"><i data-lucide="message-square"></i> Live Chat</button>
+          <button class="seg" data-pane="boards"><i data-lucide="hash"></i> Discussion Boards</button>
+                    <button class="seg" data-pane="events"><i data-lucide="calendar-days"></i> Events</button>
+        </div>
+
+        <!-- Live chat -->
+        <div class="card chat-card" id="pane-chat">
+          <div class="chat-head">
+            <span class="dot"></span>
+            <h3>Live Group Chat</h3>
+            <span class="chip"><i data-lucide="users"></i> <span id="chatCount">0 messages</span></span>
+                        <button type="button" class="btn-link chat-pin" id="pinReqBtn"><i data-lucide="pin"></i> Request a pin</button>
+            <button type="button" class="btn-link chat-help" id="chatHelpBtn"><i data-lucide="life-buoy"></i> Contact admin</button>
+          </div>
+                    <button type="button" class="pin-bar" id="pinBar" hidden>
+            <i data-lucide="pin"></i>
+            <span class="pin-bar-text"><strong id="pinBarTitle"></strong><span id="pinBarBody"></span></span>
+            <span class="pin-more" id="pinMore">View</span>
+          </button>
+          <div class="chat-body" id="chatBody"></div>
+                    <div class="mute-banner" id="muteBanner" hidden>
+            <i data-lucide="volume-x"></i>
+            <div><strong>You are muted by an admin.</strong><span id="muteReason"></span><span>You cannot send messages or post until an admin unmutes you.</span></div>
+            <button type="button" class="btn btn-outline" id="muteHelpBtn">Contact admin</button>
+          </div>
+          <div class="reply-bar" id="replyBar" hidden>
+            <i data-lucide="reply"></i>
+            <div class="reply-info"><strong id="replyName"></strong><span id="replyText"></span></div>
+            <button class="reply-cancel" id="replyCancel" type="button" aria-label="Cancel reply">&times;</button>
+          </div>
+          <div class="emoji-panel" id="emojiPanel" hidden>
+            <div class="emoji-tabs" id="emojiTabs"></div>
+            <div class="emoji-grid" id="emojiGrid"></div>
+          </div>
+                    <div class="img-preview" id="imgPreview" hidden>
+            <img id="imgPreviewThumb" alt="Picture to send">
+            <span id="imgPreviewName"></span>
+            <button type="button" class="icon-btn" id="imgPreviewRemove" aria-label="Remove picture"><i data-lucide="x"></i></button>
+          </div>
+          <form class="chat-form" id="chatForm" autocomplete="off">
+            <button class="btn-emoji" id="emojiBtn" type="button" aria-label="Choose an emoji" aria-expanded="false"><i data-lucide="smile"></i></button>
+            <button class="btn-emoji" id="chatAttach" type="button" aria-label="Attach a picture"><i data-lucide="image-plus"></i></button>
+            <input id="chatFile" type="file" accept="image/*" hidden>
+            <input class="input" id="chatInput" type="text" placeholder="Type a message..." />
+            <button class="btn btn-primary btn-send" type="submit" aria-label="Send"><i data-lucide="send"></i></button>
+          </form>
+        </div>
+
+        <!-- Discussion boards -->
+        <div id="pane-boards" hidden>
+          <form class="card" id="boardForm">
+            <h3 class="card-title">Start a discussion</h3>
+            <label class="label" for="bTopic">Topic</label>
+            <select class="input" id="bTopic"></select>
+            <label class="label" for="bTitle">Title</label>
+            <input class="input" id="bTitle" type="text" required />
+            <label class="label" for="bBody">Message</label>
+            <textarea class="input" id="bBody" rows="3" required></textarea>
+            <button class="btn btn-primary btn-block" type="submit">Post discussion</button>
+          </form>
+          <div id="boardList"></div>
+        </div>
+        
+        <!-- Events and reunions -->
+        <div id="pane-events" hidden>
+          <div class="card ev-head">
+            <div>
+              <h3 class="card-title">Events and reunions</h3>
+              <p class="muted">Tell the organizers if you are coming. Some events are only for one program or batch.</p>
+            </div>
+            <button type="button" class="btn btn-primary" id="eventReqBtn"><i data-lucide="calendar-plus"></i> Propose an event</button>
+          </div>
+          <div id="eventList"></div>
+          <h3 class="card-title ev-sub" id="eventPastTitle" hidden>Past events</h3>
+          <div id="eventPast"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===== DIRECTORY ===== -->
+    <section class="view" id="view-directory" hidden>
+      <div class="container">
+        <div class="page-head">
+          <h1 class="page-title">Alumni Directory</h1>
+          <p class="page-sub">Find fellow graduates by name, batch year, or degree program.</p>
+        </div>
+
+        <div class="card filters">
+          <div>
+            <label class="label" for="dSearch">Search</label>
+            <div class="input-icon">
+              <i data-lucide="search"></i>
+              <input class="input" id="dSearch" type="search" placeholder="Name, job, company..." />
+            </div>
+          </div>
+          <div>
+            <label class="label" for="dYear">Batch year</label>
+            <select class="input" id="dYear"></select>
+          </div>
+          <div>
+            <label class="label" for="dProgram">Degree program</label>
+            <select class="input" id="dProgram"></select>
+          </div>
+        </div>
+
+        <p class="muted result-count" id="dCount"></p>
+        <div class="dir-grid" id="dList"></div>
+      </div>
+    </section>
+  </main>
+  </div><!-- /frame -->
+
+  <!-- ===== FOOTER (alumni only) ===== -->
+  <footer class="site-footer">
+    <div class="container footer-grid">
+      <div>
+        <div class="brand">
+          <img src="img/logo.png" alt="ADFC logo" class="logo-img" />
+          <span class="footer-brand"><strong>ADFC</strong><small>Asian Development Foundation College</small></span>
+        </div>
+        <p class="footer-tag">Building futures through quality education since 1984.</p>
+      </div>
+      <div class="footer-alumni">
+        <h4>ALUMNI LINKS</h4>
+        <ul class="footer-links">
+          <li><a href="#overview">Overview</a></li>
+          <li><a href="#tracer">Tracer Hub</a></li>
+          <li><a href="#community">Community</a></li>
+          <li><a href="#directory">Directory</a></li>
+        </ul>
+      </div>
+      <div>
+        <h4>CONTACT</h4>
+        <ul class="footer-contact">
+          <li>
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M13.5 21v-8h2.7l.4-3.2h-3.1V7.8c0-.9.3-1.5 1.6-1.5h1.7V3.4c-.3 0-1.3-.1-2.4-.1-2.4 0-4.1 1.5-4.1 4.2v2.3H7.5V13h2.8v8h3.2z"/></svg>
+           <a href="https://www.facebook.com/adfcofficial" target="_blank" rel="noopener">Asian Development Foundation College - Official</a>
+          </li>
+          <li><i data-lucide="map-pin"></i> 144 Burgos St, Downtown, Tacloban City, Leyte</li>
+        </ul>
+      </div>
+    </div>
+    <div class="container footer-bottom">
+      <p>&copy; 2026 Asian Development Foundation College. All rights reserved. · <a href="#" data-open-privacy>Data Privacy Notice</a></p>
+    </div>
+  </footer>
+
+  <!-- ===== AUTH DIALOG (enrollment account login) ===== -->
+  <dialog id="authDialog" class="dialog">
+    <div class="dialog-head">
+      <h2 id="authTitle">Log in</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="auth-text" id="authText"></p>
+    <p class="auth-note"><i data-lucide="info"></i> <span>Log in with your <strong>student number</strong>. This portal is for <strong>graduates</strong> only. <a href="#" data-open-privacy>Data Privacy Notice</a></span></p>
+    <div class="local-form" id="localForm">
+
+      <input class="input" id="lcEmail" type="text" placeholder="Student number" autocomplete="username" />
+      <div class="pw-field" id="pwWrap" hidden>
+        <input class="input" id="lcPass" type="password" placeholder="Password" autocomplete="current-password" />
+        <button type="button" class="pw-eye" data-eye="lcPass" aria-label="Show password"><i data-lucide="eye"></i></button>
+      </div>
+      <button type="button" class="btn btn-primary btn-block" id="lcSubmit">Log in</button>
+    </div>      
+
+    <p class="form-msg error" id="authMsg" role="alert"></p>
+  </dialog>
+
+  <!-- ===== FIRST-TIME SETUP DIALOG ===== -->
+  <dialog id="setupDialog" class="dialog">
+    <div class="dialog-head"><h2>Complete your profile</h2></div>
+    <p class="auth-text">Welcome! Tell us a little about your time at ADF College.</p>
+    <form id="setupForm" novalidate>
+      <label class="label" for="sName">Full name</label>
+      <input class="input" id="sName" type="text" autocomplete="name" />
+      <label class="label" for="sPhone">Phone (optional)</label>
+      <input class="input" id="sPhone" type="tel" inputmode="numeric" maxlength="16" />
+      <div class="two-col">
+        <div>
+          <label class="label" for="sYear">Graduation year</label>
+          <input class="input" id="sYear" type="number" min="1984" max="2100" />
+        </div>
+        <div>
+          <label class="label" for="sProgram">Degree program</label>
+          <select class="input" id="sProgram"></select>
+        </div>
+      </div>
+      <p class="form-msg error" id="sMsg" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">Join the alumni network</button>
+      <p class="switch"><a href="#" id="setupCancel">Cancel and sign out</a></p>
+    </form>
+  </dialog>
+  <!-- ===== APPROVAL STATUS DIALOG ===== -->
+  <dialog id="statusDialog" class="dialog">
+    <div class="dialog-head">
+      <h2 id="statusTitle">Waiting for approval</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="auth-text" id="statusText"></p>
+    <button class="btn btn-primary btn-block" data-close>OK</button>
+    <p class="switch"><button type="button" class="btn-link" data-logout>Log out</button></p>
+  </dialog>
+    <!-- ===== REQUEST A PIN (members) ===== -->
+  <dialog id="pinReqDialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Request a pin</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="auth-text">An admin reviews every pin before it goes live. You can have one pin at a time.</p>
+        <div class="pin-limit" id="pinReqLimit" hidden></div>
+    <form id="pinReqForm" novalidate>
+      <div id="pinReqTitleBox">
+        <label class="label" for="pinReqTitle">Title</label>
+        <input class="input" id="pinReqTitle" type="text" maxlength="120" placeholder="e.g. Reunion committee meeting">
+      </div>
+      <label class="label" for="pinReqBody">Message</label>
+      <textarea class="input" id="pinReqBody" rows="3" maxlength="600" placeholder="What should members know?"></textarea>
+      <div id="pinReqLinkBox">
+        <label class="label" for="pinReqLink">Link (optional, must start with https://)</label>
+        <input class="input" id="pinReqLink" type="url" placeholder="https://...">
+        <label class="label" for="pinReqLabel">Button text (optional)</label>
+        <input class="input" id="pinReqLabel" type="text" maxlength="40" placeholder="e.g. Join the group">
+      </div>
+      <div class="pin-row">
+        <div>
+          <label class="label" for="pinReqAud">Who should see it?</label>
+          <select class="input" id="pinReqAud"></select>
+        </div>
+        <div>
+          <label class="label" for="pinReqDays">Show it for</label>
+          <select class="input" id="pinReqDays">
+            <option value="1">1 day</option>
+            <option value="3">3 days</option>
+            <option value="7" selected>7 days</option>
+            <option value="14">14 days</option>
+          </select>
+        </div>
+      </div>
+      <button class="btn btn-primary btn-block" type="submit" id="pinReqSubmit">Send for approval</button>
+    </form>
+    <h3 class="card-title sup-h">Your pins</h3>
+    <div id="myPins"></div>
+  </dialog>
+    <!-- ===== PROPOSE AN EVENT (members) ===== -->
+  <dialog id="eventReqDialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Propose an event</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="auth-text">An admin reviews every event before members can see it. You can have one event at a time.</p>
+    <div class="pin-limit" id="eventReqLimit" hidden></div>
+    <form id="eventReqForm" novalidate>
+      <label class="label" for="evrTitle">Title</label>
+      <input class="input" id="evrTitle" type="text" maxlength="120" placeholder="e.g. Batch 2020 reunion">
+      <div class="pin-row">
+        <div>
+          <label class="label" for="evrWhen">Date and time</label>
+          <input class="input" id="evrWhen" type="datetime-local">
+        </div>
+        <div>
+          <label class="label" for="evrCap">Capacity (optional)</label>
+          <input class="input" id="evrCap" type="number" min="1" max="5000" placeholder="No limit">
+        </div>
+      </div>
+      <label class="label" for="evrVenue">Venue</label>
+      <input class="input" id="evrVenue" type="text" maxlength="200" placeholder="e.g. ADFC Gymnasium, Tacloban City">
+      <label class="label" for="evrDesc">Description</label>
+      <textarea class="input" id="evrDesc" rows="3" maxlength="800" placeholder="What is the event about?"></textarea>
+      <label class="label" for="evrAud">Who should see it?</label>
+      <select class="input" id="evrAud"></select>
+      <button class="btn btn-primary btn-block" type="submit" id="evrSubmit">Send for approval</button>
+    </form>
+    <h3 class="card-title sup-h">Your events</h3>
+    <div id="myEvents"></div>
+  </dialog>
+    <!-- ===== PINNED ANNOUNCEMENTS LIST ===== -->
+  <dialog id="pinDialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Pinned announcements</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <div id="pinList"></div>
+  </dialog>
+    <!-- ===== BIG PICTURE VIEWER (chat pictures) ===== -->
+  <dialog id="imgDialog" class="dialog">
+    <button type="button" class="img-close" id="imgClose" aria-label="Close picture"><i data-lucide="x"></i></button>
+    <img id="imgBig" alt="Picture">
+  </dialog>
+    <!-- ===== OUR OWN POP-UP (replaces the browser's plain confirm / prompt / alert boxes) ===== -->
+  <dialog id="uiDialog" class="dialog ui-dialog">
+    <form id="uiForm" novalidate>
+      <div class="ui-icon" id="uiIcon"></div>
+      <h2 id="uiTitle"></h2>
+      <p class="ui-text" id="uiText"></p>
+      <input class="input" id="uiInput" type="text" maxlength="255" autocomplete="off" hidden>
+      <div class="ui-actions">
+        <button type="button" class="btn btn-outline" id="uiCancel">Cancel</button>
+        <button type="submit" class="btn btn-primary" id="uiOk">OK</button>
+      </div>
+    </form>
+  </dialog>
+    <!-- ===== CONTACT ADMIN (support) DIALOG ===== -->
+  <dialog id="supportDialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Contact admin</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="auth-text">Report a message or post, ask for a mute to be lifted, or ask the admins anything. They answer you here.</p>
+    <form id="supForm" novalidate>
+      <label class="label" for="supTopic">What is this about?</label>
+      <select class="input" id="supTopic">
+        <option value="report">Report a message or post</option>
+        <option value="mute">I was muted</option>
+        <option value="question">Question</option>
+        <option value="other">Other</option>
+      </select>
+      <div class="sup-ref" id="supRefBox" hidden><i data-lucide="flag"></i><div class="sup-ref-body"><span class="sup-ref-text" id="supRef"></span><img class="sup-ref-img" id="supRefImg" alt="Reported picture" hidden><button type="button" class="sup-more" id="supRefMore" hidden>See more</button></div></div>
+      <label class="label" for="supMsg">Your message</label>
+      <textarea class="input" id="supMsg" rows="3" maxlength="560" placeholder="Tell the admins what happened..."></textarea>
+      <button class="btn btn-primary btn-block" type="submit">Send to admin</button>
+    </form>
+    <h3 class="card-title sup-h">Your conversations</h3>
+    <div id="supList"></div>
+  </dialog>
+  <!-- ===== EDIT PROFILE DIALOG ===== -->
+  <dialog id="editDialog" class="dialog">
+    <div class="dialog-head">
+      <h2>Edit profile</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <form id="editForm" novalidate>
+      <label class="label" for="eName">Full name</label>
+      <input class="input" id="eName" type="text" />
+      <label class="label" for="ePhone">Phone</label>
+      <input class="input" id="ePhone" type="tel" inputmode="numeric" maxlength="16" />
+      <div class="two-col">
+        <div>
+          <label class="label" for="eYear">Graduation year</label>
+          <input class="input" id="eYear" type="number" min="1984" max="2100" />
+        </div>
+        <div>
+          <label class="label" for="eProgram">Degree program</label>
+          <select class="input" id="eProgram"></select>
+        </div>
+      </div>
+      <p class="form-msg error" id="editMsg" role="alert"></p>
+      <button class="btn btn-primary btn-block" type="submit">Save changes</button>
+    </form>
+  </dialog>
+  <!-- ===== DATA PRIVACY: consent (cannot be skipped) + full notice ===== -->
+  <dialog id="consentDialog" class="dialog consent-dialog">
+    <div class="dialog-head"><h2>Data Privacy Notice</h2></div>
+    <p class="auth-text">Before you continue, please read how the ADFC Alumni Portal uses your personal information. This follows the Data Privacy Act of 2012 (RA 10173).</p>
+    <ul class="consent-list">
+      <li><i data-lucide="database"></i><span><strong>What we keep:</strong> your name, email, phone, program, graduation year, photo and career details, plus what you post in the portal.</span></li>
+      <li><i data-lucide="target"></i><span><strong>Why:</strong> to confirm you graduated, run the alumni community, and produce graduate tracer statistics for ADFC.</span></li>
+      <li><i data-lucide="eye"></i><span><strong>Who sees it:</strong> ADFC admins see your full profile. Other alumni see only your name, batch and program, unless you choose to show more.</span></li>
+    </ul>
+    <button type="button" class="btn-link" data-open-privacy><i data-lucide="file-text"></i> Read the full Data Privacy Notice</button>
+    <label class="check check-top"><input type="checkbox" id="consentAgree" /> <span>I have read the Data Privacy Notice and I agree that ADFC may collect and use my personal information as described.</span></label>
+    <label class="check check-top"><input type="checkbox" id="consentShow" /> <span><em>Optional:</em> show my job details (status, job title, company, industry) in the Alumni Directory. You can change this any time in My Profile.</span></label>
+    <p class="form-msg error" id="consentMsg" role="alert"></p>
+    <button type="button" class="btn btn-primary btn-block" id="consentAccept" disabled>Agree and continue</button>
+    <p class="switch"><button type="button" class="btn-link" id="consentDecline">I do not agree. Log me out.</button></p>
+  </dialog>
+
+  <dialog id="privacyDialog" class="dialog privacy-dialog">
+    <div class="dialog-head">
+      <h2>Data Privacy Notice</h2>
+      <button class="icon-btn" data-close aria-label="Close"><i data-lucide="x"></i></button>
+    </div>
+    <p class="muted priv-meta">ADFC Alumni Portal · Version 1.0</p>
+    <div class="privacy-body">
+      <h3>1. Who we are</h3>
+      <p>The Asian Development Foundation College (ADFC), Tacloban City, runs this Alumni Portal and decides how your personal information is used. ADFC is the personal information controller.</p>
+      <h3>2. What we collect</h3>
+      <ul>
+        <li><strong>Account and enrollment details:</strong> full name, email, graduation year and degree program (from your ADFC enrollment record), and your phone number if you add it.</li>
+        <li><strong>Profile and career details:</strong> profile photo (optional), employment status, job title, company, industry and work history.</li>
+        <li><strong>Activity in the portal:</strong> live chat messages, discussion posts and comments, messages to the admins, notifications, your answers to events (going, maybe or can't go), and when you were last online.</li>
+        <li><strong>Your privacy choices:</strong> the date and version of the notice you agreed to, and whether you chose to show your job details in the directory.</li>
+      </ul>
+
+      <h3>3. Why we use it</h3>
+      <ul>
+        <li>To check that you are an ADFC graduate and approve your access.</li>
+        <li>To run the alumni directory, live chat and discussion boards.</li>
+        <li>To follow where our graduates go after graduation (the graduate tracer) and to report statistics, such as employment by program and batch, to improve our programs and for school reports.</li>
+        <li>To keep the portal safe, for example moderation and the admin activity log.</li>
+      </ul>
+
+      <h3>4. Who can see it</h3>
+      <ul>
+        <li><strong>ADFC administrators:</strong> your full profile and activity.</li>
+        <li><strong>Other approved alumni:</strong> your name, batch, program and photo. Your employment status, job title, company and industry are shown only if you tick "Show my job details in the Alumni Directory". Your email and phone number are never shown to other alumni.</li>
+                <li><strong>Everything you post:</strong> messages in the live chat, discussion posts, comments and pictures you send can be seen by all approved alumni.</li>
+        <li><strong>Statistics:</strong> charts and reports use combined counts that do not name anyone.</li>
+        <li><strong>Service providers:</strong> live chat messages are stored with Google Firebase, and the portal runs on a web hosting provider. They only handle data to run the service for us.</li>
+      </ul>
+
+      <h3>5. How long we keep it</h3>
+      <p>We keep your portal data while your alumni account is active. You can ask us to correct or delete it at any time. Some records, such as your ADFC enrollment record and the admin activity log, may be kept longer when school policy or the law requires it.</p>
+Z
+      <h3>6. Your rights</h3>
+      <p>Under the Data Privacy Act of 2012 you have the right to be informed, to access your data, to object, to correct it, to ask for it to be removed or blocked, to receive a copy in a common format, to claim damages for misuse, and to withdraw your consent. If you think your rights were not respected you may complain to the National Privacy Commission (privacy.gov.ph).</p>
+      <h3>7. Your choices</h3>
+      <p>You can change what other alumni see about you at any time in My Profile, under Privacy.</p>
+
+      <h3>8. Changes</h3>
+      <p>If this notice changes in a way that matters, the version number changes and you will be asked to read and agree again the next time you log in.</p>
+    </div>
+    <button class="btn btn-primary btn-block" data-close>Close</button>
+  </dialog>
+  <!-- ===== SIGN-IN LOADER + TOAST ===== -->
+  <div class="busy" id="busy" hidden role="status" aria-live="polite">
+    <div class="busy-card"><span class="spin" aria-hidden="true"></span><span id="busyText">Signing you in...</span></div>
+  </div>
+  <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+  <!-- ===== PAGE TRANSITION SCENE ===== -->
+  <svg class="tr-defs" aria-hidden="true" focusable="false">
+    <defs>
+      <linearGradient id="trLight" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#9ccbff"/></linearGradient>
+      <linearGradient id="trMid" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#c4e0ff"/><stop offset="1" stop-color="#4f8dff"/></linearGradient>
+      <linearGradient id="trDeep" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#5a96ff"/><stop offset="1" stop-color="#1238b5"/></linearGradient>
+    </defs>
+  </svg>
+  <div class="tr" id="tr" aria-hidden="true" hidden>
+    <div class="tr-scrim"></div>
+    <div class="tr-card" id="trCard">
+      <div class="tr-blob" id="trBlobOut"></div>
+      <div class="tr-blob" id="trBlobIn"></div>
+      <span class="tr-tag">ADFC ALUMNI</span>
+      <div class="tr-clip">
+        <h2 class="tr-title" id="trTitleOut"></h2>
+        <h2 class="tr-title" id="trTitleIn"></h2>
+      </div>
+      <span class="tr-orb tr-orb-1" id="trOrb1"></span>
+      <span class="tr-orb tr-orb-2" id="trOrb2"></span>
+      <span class="tr-orb tr-orb-3" id="trOrb3"></span>
+      <div class="tr-art" id="trArtOut"></div>
+      <div class="tr-art" id="trArtIn"></div>
+    </div>
+  </div>
+  <script src="vendor/lucide.js"></script>
+  <script>window.lucide || document.write('<script src="https://unpkg.com/lucide@latest"><\/script>')</script>
+  <script src="vendor/chart.js"></script>
+  <script>window.Chart || document.write('<script src="https://cdn.jsdelivr.net/npm/chart.js@4"><\/script>')</script>
+  <script type="module" src="main.js"></script>
+    <script>if ("serviceWorker" in navigator) addEventListener("load", () => navigator.serviceWorker.register("sw.js", { updateViaCache: "none" }).catch(() => {}));</script>
+</body>
+</html>

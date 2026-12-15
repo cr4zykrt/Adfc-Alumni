@@ -1,0 +1,12 @@
+{
+  "name": "Alumni Relations and Tracer Study System",
+  "block": 3,
+  "group": "",
+  "status": "planned",
+  "members": [],
+  "code": "ALU",
+  "url": "http://192.168.1.107/adfc-onecampus/subsystems/b3-alumni-tracer/",
+  "tables": [
+    "graduate_tracer_records"
+  ]
+}
