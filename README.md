@@ -1,98 +1,139 @@
 # ADFC Alumni Portal
 
-A web portal for the alumni of the Asian Development Foundation College (ADFC). Graduates can register, get approved by an administrator, find each other in a directory, report their employment status, and talk in a live chat and discussion boards.
+A web portal for the alumni of Asian Development Foundation College (ADFC). Graduates log in with their student number, find each other in a directory, update their employment status, and take part in a live chat and discussion boards. Administrators approve members and moderate the community.
 
-**Live site:** https://adfc-alumni.infy.click
+The portal is part of the ADFC OneCampus platform and runs entirely on a local server, so **no internet connection is required**.
 
-![ADFC Alumni Portal homepage](docs/homepage.png)
+![Login](docs/screenshots/01-login.png)
 
 ## Features
 
-- **Sign up and log in** with an email and password (confirmed with a 6-digit code sent by email) or with Google
-- **Admin approval:** new members wait until an administrator approves them
-- **Alumni directory:** search by name, job, company, industry, graduation year or program
-- **Graduate tracer:** members update their employment status; charts show employment by status, batch year and industry
-- **Live chat:** a group chat for approved members, with replies, emoji, and unsend
-- **Discussion boards:** topic posts with likes, comments, replies, edit history and notifications
-- **Admin dashboard:** approve or decline members, remove members, moderate chat and posts, and see an activity log
-- **Offline fallback:** the site opens without internet, shows the last saved data, and sends changes made offline when the connection returns
+- **Student-number login:** graduates sign in with only their student number. Administrators sign in with email and password.
+- **Approval workflow:** students who have not graduated yet can sign in but stay *Pending* until an administrator approves or declines them.
+- **Alumni directory:** search by name, job, company, industry, graduation year or program.
+- **Graduate tracer:** members update their employment status and work history, and charts show employment by status, batch year and industry.
+- **Live chat:** a group chat for approved members with replies, emoji, photos and unsend. Messages are stored in MySQL and refresh every 2 seconds.
+- **Discussion boards:** topic posts with likes, comments, replies, edit history and notifications.
+- **Announcements and events:** pinned announcements and events with RSVP.
+- **Admin dashboard:** approve, decline, remove or mute members, moderate chat and posts, answer support messages, and export the alumni list and event attendees to Excel.
+- **Offline fallback:** the site opens from the browser cache, and changes made while the server is unreachable are sent once it is back.
 
-## Built with
+## Screenshots
 
-- **Front end:** HTML, CSS and vanilla JavaScript (no framework), Chart.js and Lucide icons
-- **Back end:** PHP 7.4+ REST API with MySQL (PDO)
-- **Google Firebase:** Google sign-in (Authentication) and the live chat (Firestore)
-- **Email:** PHPMailer through Gmail SMTP
-- **Offline:** a service worker (`sw.js`)
-- **Hosting:** InfinityFree (Apache), also runs on XAMPP
+### Member pages
 
-## Folder structure
+**Overview**
+![Overview](docs/screenshots/02-overview.png)
+
+**My Profile**
+![My Profile](docs/screenshots/03-my-profile.png)
+
+**Edit profile**
+![Edit profile](docs/screenshots/04-edit-profile.png)
+
+**Tracer Hub**
+![Tracer Hub](docs/screenshots/05-tracer-hub.png)
+
+**Community: live chat**
+![Live chat](docs/screenshots/06-community-chat.png)
+
+**Community: discussion boards**
+![Discussion boards](docs/screenshots/07-community-boards.png)
+
+**Directory**
+![Directory](docs/screenshots/08-directory.png)
+
+### Admin pages
+
+**Dashboard**
+![Admin dashboard](docs/screenshots/09-admin-dashboard.png)
+
+**Alumni Accounts** (approve or decline, with Graduated / Still studying badge)
+![Alumni Accounts](docs/screenshots/10-admin-alumni-accounts.png)
+
+**Graduates**
+![Graduates](docs/screenshots/11-admin-graduates.png)
+
+**Batches**
+![Batches](docs/screenshots/12-admin-batches.png)
+
+**Chat moderation**
+![Chat moderation](docs/screenshots/13-admin-chat.png)
+
+**Posts moderation**
+![Posts moderation](docs/screenshots/14-admin-posts.png)
+
+**Pins**
+![Pins](docs/screenshots/15-admin-pins.png)
+
+**Events**
+![Events](docs/screenshots/16-admin-events.png)
+
+**Support**
+![Support](docs/screenshots/17-admin-support.png)
+
+**Activity log**
+![Activity log](docs/screenshots/18-admin-activity.png)
+
+## Tech stack
+
+- **Front end:** HTML, CSS and vanilla JavaScript, Chart.js and Lucide icons (bundled locally)
+- **Back end:** PHP 7.4+ REST API with MySQL / MariaDB (PDO)
+- **Offline support:** service worker
+- **Server:** Apache (XAMPP)
+
+## Project structure
 
 ```
-index.html            the single-page website
-main.js               the page's behaviour
-api.js                talks to the PHP API and Firebase, and holds the offline queue
-sw.js                 service worker (offline fallback)
-style.css             styles
-firebase-config.js    Firebase web settings (public)
-firestore.rules       security rules for the live chat
-.htaccess             Apache rules (HTTPS, protected folders, caching, security headers)
-api/index.php         front door of the API (and /api/health)
-app/                  the PHP back end
-  connect.php         DATABASE LOGIN: server IP, username, password (edit this one)
-  config.sample.php   copy to config.php for mail, secret, admins and Firebase
-  routes_*.php        the API routes
-img/  vendor/         pictures, fonts and libraries
+index.html                    single-page front end
+main.js                       page behaviour
+api.js                        API client and offline queue
+sw.js                         service worker
+style.css                     styles
+.htaccess                     Apache rules (protected folders, caching, security headers)
+adfc_onecampus_alumni.sql     alumni database tables
+api/index.php                 API entry point (and /api/health)
+app/
+  connect.php                 database credentials (not committed)
+  config.sample.php           template for config.php
+  routes_*.php                API routes
+docs/screenshots/             README images
+img/  vendor/                 images, fonts and libraries
 ```
 
 ## Database
 
-The alumni portal shares the **adfc_onecampus** database with the other ADFC modules. It does not
-have its own copy of the people or programs:
+The portal uses the shared **adfc-onecampus** database and reads people, programs and enrollments from the existing OneCampus tables.
 
-| Data | Where it lives |
+| Data | Table |
 |---|---|
-| Name, email, public id, contact phone, login version | `users` (shared) |
-| Email + password, Google sign-in | `user_auth_credentials` (credential_source `alumni` / `google`) |
-| Profile photo | `user_profiles` (shared) |
-| Degree programs | `programs` (shared) |
-| Admin activity log | `activity_logs` (rows with module_code `alumni`) |
-| Grad year, job, approval, role, last seen | `alumni_profiles` |
-| Work history, discussion boards, notifications | `alumni_work_history`, `alumni_board_*`, `alumni_notifications` |
-| Rate-limit counters | `alumni_rate_limits` |
+| Student number and record status | `students` |
+| Names and portal accounts | `users` |
+| Program and batch year | `enrollments`, `programs`, `academic_periods` |
+| Admin activity log | `activity_logs` (module code `alumni`) |
+| Graduation year, job, approval, role | `alumni_profiles` |
+| Work history, boards, notifications | `alumni_work_history`, `alumni_board_*`, `alumni_notifications` |
+| Chat, mutes, support | `alumni_chat_messages`, `alumni_mutes`, `alumni_support_*` (created automatically) |
 
-To add the alumni portal to an existing adfc_onecampus database, import **adfc_onecampus_alumni_merge.sql**
-once (see "Running it on your computer"). It never drops or changes existing ADFC tables.
+## Installation
 
-## Running it on your computer (XAMPP)
-
-1. Copy the project folder into `htdocs` (for example `htdocs/alumni`).
+1. Copy the project folder into `C:\xampp\htdocs`.
 2. Start **Apache** and **MySQL** in the XAMPP Control Panel.
-3. In phpMyAdmin, make sure the database **adfc_onecampus** exists and has the ADFC tables.
-4. **Merge the alumni tables (once):** select **adfc_onecampus** in phpMyAdmin, open **Import**, choose
-   `adfc_onecampus_alumni_merge.sql` and click **Go**. The file already contains the old alumni rows, so
-   nothing else needs importing. The last message should say "Alumni merge finished", and the step-10
-   counts (old vs new) should match. The file is safe to run again.
-   The alumni rows in that file are the ones from `alumniSystem.zip` (`alumni.sql`). If your live site
-   has newer alumni data, export it and ask for the merge file to be regenerated first.
-5. Open `app/connect.php` and set `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASS`.
-6. Copy `app/config.sample.php` to `app/config.php` and fill in the secret, admin emails and mail
-   settings. Use `'driver' => 'log'` while testing: emails are then written to `app/logs/mail.log`.
-7. Open `http://localhost/alumni/`, then open `http://localhost/alumni/api/health` to check everything is set up.
+3. In phpMyAdmin, select the **adfc-onecampus** database and import `adfc_onecampus_alumni.sql`.
+4. Edit `app/connect.php` and set `DB_HOST`, `DB_NAME`, `DB_USER` and `DB_PASS`.
+5. Copy `app/config.sample.php` to `app/config.php` and set the secret key and admin emails.
+6. Open `http://localhost/b3-alumni-tracer/` and check `http://localhost/b3-alumni-tracer/api/health`.
 
-### Connecting from another PC
+### Signing in
 
-- In `app/connect.php` on the other PC, set `DB_HOST` to the server PC's IPv4 address (run `ipconfig` on
-  the server and look for "IPv4 Address", for example `192.168.1.3`).
-- On the server, the MySQL user must be allowed to connect from that network. In phpMyAdmin open
-  **User accounts**, edit the user (for example `root`) and add a user with host `%` or the network
-  (for example `192.168.1.%`), or create a dedicated user with a password for the alumni site.
-- Allow port 3306 through the Windows firewall on the server if other PCs cannot reach it.
+- **Graduates:** enter your student number. The student's record status must be `Graduated` to be approved automatically.
+- **Other students:** they can sign in and wait for admin approval.
+- **Administrators:** enter your email and password.
 
-## Security notes
+## Security
 
-- `app/connect.php` and `app/config.php` hold passwords and keys. Both are listed in `.gitignore` and must **never** be committed or shared.
-- Change any password that was ever shared or uploaded with the project (the database, the Gmail app password and the Firebase key).
-- Email + password sign-up creates only new people. An email that already has an ADFC account must sign in with Google, or the administrator links it.
-- Set `'debug' => false` on the real website.
-- `.htaccess` blocks web access to `app/` and to files such as `.sql`, `.log` and `.env`.
+- `app/connect.php` and `app/config.php` contain secrets and are excluded by `.gitignore`. Never commit them.
+- Do not commit database dumps. They contain personal data and password hashes.
+- Set `'debug' => false` in `app/config.php` in production.
+- `.htaccess` blocks web access to `app/` and to `.sql`, `.log` and `.env` files.
+- Student-number login is intended for trusted networks. For public use, add a second check such as a birthdate or one-time code.
